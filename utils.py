@@ -4,6 +4,7 @@ Provides VPC resource management functionality for IBM Cloud
 """
 
 import logging
+import re
 from typing import Dict, List, Any, Optional
 from datetime import datetime
 
@@ -13,6 +14,8 @@ from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
 from ibm_cloud_networking_services import TransitGatewayApisV1
 
 logger = logging.getLogger(__name__)
+
+_REGION_PATTERN = re.compile(r'[a-z]{2}-[a-z0-9]+')
 
 
 class VPCManager:
@@ -36,6 +39,8 @@ class VPCManager:
 
     def _get_vpc_client(self, region: str) -> ibm_vpc.VpcV1:
         """Get or create VPC client for a specific region"""
+        if not isinstance(region, str) or not _REGION_PATTERN.fullmatch(region):
+            raise ValueError(f"Invalid region: {region!r}")
         if region not in self.vpc_clients:
             service = ibm_vpc.VpcV1(
                 version='2025-04-08',
@@ -1544,7 +1549,6 @@ def analyze_backup_policy_health(policy: Dict[str, Any], jobs: List[Dict[str, An
         # Check for very old last job
         if recent_jobs:
             try:
-                from datetime import datetime
                 last_job_date = datetime.fromisoformat(recent_jobs[0]['created_at'].replace('Z', '+00:00'))
                 days_ago = (datetime.now().astimezone() - last_job_date).days
                 

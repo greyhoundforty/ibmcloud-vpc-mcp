@@ -19,9 +19,12 @@ Provides block storage and file storage management capabilities
 """
 
 import logging
+import re
 from typing import Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
+
+_REGION_PATTERN = re.compile(r'[a-z]{2}-[a-z0-9]+')
 
 class StorageManager:
     """
@@ -35,6 +38,8 @@ class StorageManager:
     
     def _get_vpc_client(self, region: str):
         """Get or create VPC client for a specific region"""
+        if not isinstance(region, str) or not _REGION_PATTERN.fullmatch(region):
+            raise ValueError(f"Invalid region: {region!r}")
         if region not in self.vpc_clients:
             import ibm_vpc
             service = ibm_vpc.VpcV1(version='2025-04-08',authenticator=self.authenticator)

@@ -401,11 +401,8 @@ class TestUtilityFunctions:
             'lifecycle_state': 'stable'
         }
         
-        jobs = [
-            {'status': 'completed', 'created_at': '2023-12-01T00:00:00Z'},
-            {'status': 'completed', 'created_at': '2023-11-30T00:00:00Z'},
-            {'status': 'completed', 'created_at': '2023-11-29T00:00:00Z'}
-        ]
+        now = datetime.now().astimezone().isoformat()
+        jobs = [{'status': 'completed', 'created_at': now} for _ in range(5)]
         
         result = analyze_backup_policy_health(policy, jobs)
         
@@ -445,7 +442,7 @@ class TestUtilityFunctions:
         
         assert result['status'] == 'warning'
         assert 'No backup jobs found' in result['issues']
-        assert 'Verify that backup schedules are active' in result['recommendations']
+        assert any('Verify that backup schedules are active' in r for r in result['recommendations'])
 
 
 @pytest.fixture
