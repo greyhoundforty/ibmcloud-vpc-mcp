@@ -1,0 +1,14 @@
+"""MCP tool definitions, grouped by domain. Importing this package registers all tools."""
+
+from . import (  # noqa: F401  (imported for registration side effects)
+    core,
+    security,
+    networking,
+    storage,
+    backup,
+    vpn,
+    transit_gateway,
+)
+from .registry import RawContent, ToolContext, call_tool, list_tools
+
+__all__ = ["RawContent", "ToolContext", "call_tool", "list_tools"]

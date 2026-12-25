@@ -1,0 +1,230 @@
+"""Core VPC resources: regions, VPCs, subnets, instances, gateways, floating IPs, summary and graph."""
+
+from typing import Any, Dict
+
+from mcp.types import EmbeddedResource, TextResourceContents, Tool
+
+from vpc_ui import REGIONAL_GRAPH_URI, create_regional_graph_resource
+from .registry import RawContent, ToolContext, register
+
+
+@register(
+    Tool(
+        name="list_regions",
+        description="List all available IBM Cloud VPC regions",
+        inputSchema={
+            "type": "object",
+            "properties": {}
+        }
+    )
+)
+async def list_regions(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_regions()
+
+
+@register(
+    Tool(
+        name="list_vpcs",
+        description="List VPCs in account or specific region",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "region": {
+                    "type": "string",
+                    "description": "Region name (optional, defaults to all regions)"
+                }
+            }
+        }
+    )
+)
+async def list_vpcs(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_vpcs(arguments.get('region'))
+
+
+@register(
+    Tool(
+        name="get_vpc",
+        description="Get details of a specific VPC",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "vpc_id": {
+                    "type": "string",
+                    "description": "VPC ID"
+                },
+                "region": {
+                    "type": "string",
+                    "description": "Region where VPC is located"
+                }
+            },
+            "required": ["vpc_id", "region"]
+        }
+    )
+)
+async def get_vpc(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_vpc(arguments['vpc_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="list_subnets",
+        description="List subnets in a VPC or region",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                },
+                "vpc_id": {
+                    "type": "string",
+                    "description": "Filter by VPC ID (optional)"
+                }
+            },
+            "required": ["region"]
+        }
+    )
+)
+async def list_subnets(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_subnets(arguments['region'], arguments.get('vpc_id'))
+
+
+@register(
+    Tool(
+        name="list_instances",
+        description="List compute instances",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                },
+                "vpc_id": {
+                    "type": "string",
+                    "description": "Filter by VPC ID (optional)"
+                }
+            },
+            "required": ["region"]
+        }
+    )
+)
+async def list_instances(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_instances(arguments['region'], arguments.get('vpc_id'))
+
+
+@register(
+    Tool(
+        name="list_instance_profiles",
+        description="List available instance profiles",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                }
+            },
+            "required": ["region"]
+        }
+    )
+)
+async def list_instance_profiles(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_instance_profiles(arguments['region'])
+
+
+@register(
+    Tool(
+        name="list_public_gateways",
+        description="List public gateways",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                },
+                "vpc_id": {
+                    "type": "string",
+                    "description": "Filter by VPC ID (optional)"
+                }
+            },
+            "required": ["region"]
+        }
+    )
+)
+async def list_public_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_public_gateways(arguments['region'], arguments.get('vpc_id'))
+
+
+@register(
+    Tool(
+        name="list_floating_ips",
+        description="List all floating IPs in a region",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                }
+            },
+            "required": ["region"]
+        }
+    )
+)
+async def list_floating_ips(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_floating_ips(arguments['region'])
+
+
+@register(
+    Tool(
+        name="get_vpc_resources_summary",
+        description="Get a summary of all resources in a VPC including security analysis",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "vpc_id": {
+                    "type": "string",
+                    "description": "VPC ID"
+                },
+                "region": {
+                    "type": "string",
+                    "description": "Region where VPC is located"
+                }
+            },
+            "required": ["vpc_id", "region"]
+        }
+    )
+)
+async def get_vpc_resources_summary(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_vpc_resources_summary(arguments['vpc_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="show_regional_vpc_graph",
+        description=(
+            "Display an interactive world-map graph of all IBM Cloud regions "
+            "showing VPC counts. Returns a clickable HTML visualisation "
+            "rendered inline by MCP-UI compatible hosts."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {}
+        }
+    )
+)
+async def show_regional_vpc_graph(ctx: ToolContext, arguments: Dict[str, Any]):
+    regions_data = await ctx.vpc_manager.get_regional_vpc_counts()
+    ui_resource = create_regional_graph_resource(regions_data)
+    return RawContent([
+        EmbeddedResource(
+            type="resource",
+            resource=TextResourceContents(
+                uri=REGIONAL_GRAPH_URI,
+                mimeType="text/html",
+                text=ui_resource.resource.text,
+            ),
+        )
+    ])

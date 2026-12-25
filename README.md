@@ -79,7 +79,8 @@ Call `resources/read` with that URI to retrieve freshly-generated HTML without c
 |------|---------|
 | `vpc_ui.py` | HTML generator, Mercator projection, `create_regional_graph_resource()` |
 | `utils.py` | `VPCManager.get_regional_vpc_counts()` — fetches per-region VPC data |
-| `vpc_mcp_server.py` | Tool definition, `list_resources`, `read_resource`, and `call_tool` handler |
+| `vpc_mcp_server.py` | MCP server wiring: `list_tools`, `list_resources`, `read_resource`, and `call_tool` dispatch |
+| `tools/` | Tool definitions and handlers grouped by domain; each tool is registered with `@register(Tool(...))` |
 
 ## 📋 Prerequisites
 
