@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "ibmcloud_vpc_mcp",
+  "project_id": "c3c0341a-b5cf-4da5-a4cc-0db52cddc2a8"
+}
