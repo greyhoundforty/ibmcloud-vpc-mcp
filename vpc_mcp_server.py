@@ -6,15 +6,23 @@ Provides VPC resource management capabilities through MCP protocol
 import os
 import json
 import logging
-from typing import Dict, List, Any
+from typing import Optional
 import asyncio
 
-from mcp.server import Server
+from mcp import MCPError
+from mcp.server import Server, ServerRequestContext
 from mcp.types import (
+    INVALID_PARAMS,
+    CallToolRequestParams,
+    CallToolResult,
+    ListResourcesResult,
+    ListToolsResult,
+    PaginatedRequestParams,
+    ReadResourceRequestParams,
+    ReadResourceResult,
     Resource,
     TextContent,
     TextResourceContents,
-    Tool,
 )
 import mcp.server.stdio
 
@@ -24,7 +32,7 @@ from storage import StorageManager
 from vpc_ui import REGIONAL_GRAPH_URI, create_regional_graph_resource
 import tools
 from tools import RawContent, ToolContext
-from tools.errors import ToolExecutionError, format_error
+from tools.errors import format_error
 
 
 # Configure logging
@@ -34,9 +42,14 @@ logger = logging.getLogger(__name__)
 
 class VPCMCPServer:
     def __init__(self):
-        self.server = Server("ibm-vpc-mcp")
+        self.server = Server(
+            "ibm-vpc-mcp",
+            on_list_tools=self._list_tools,
+            on_call_tool=self._call_tool,
+            on_list_resources=self._list_resources,
+            on_read_resource=self._read_resource,
+        )
         self.ctx = ToolContext()
-        self._setup_handlers()
 
     def _ensure_managers(self):
         """Create the VPC and storage managers on first use."""
@@ -48,56 +61,61 @@ class VPCMCPServer:
             self.ctx.vpc_manager = VPCManager(authenticator)
             self.ctx.storage_manager = StorageManager(None, authenticator)
 
-    def _setup_handlers(self):
-        """Set up MCP server handlers"""
-        @self.server.list_tools()
-        async def list_tools() -> List[Tool]:
-            return tools.list_tools()
+    async def _list_tools(
+        self, ctx: ServerRequestContext, params: Optional[PaginatedRequestParams]
+    ) -> ListToolsResult:
+        return ListToolsResult(tools=tools.list_tools())
 
-        @self.server.list_resources()
-        async def list_resources() -> List[Resource]:
-            return [
-                Resource(
-                    uri=REGIONAL_GRAPH_URI,
-                    name="IBM Cloud VPC Regional Graph",
-                    description=(
-                        "Interactive SVG world-map showing IBM Cloud regions "
-                        "with VPC counts. Call show_regional_vpc_graph to "
-                        "populate with live data."
-                    ),
-                    mimeType="text/html",
-                )
-            ]
+    async def _list_resources(
+        self, ctx: ServerRequestContext, params: Optional[PaginatedRequestParams]
+    ) -> ListResourcesResult:
+        return ListResourcesResult(resources=[
+            Resource(
+                uri=REGIONAL_GRAPH_URI,
+                name="IBM Cloud VPC Regional Graph",
+                description=(
+                    "Interactive SVG world-map showing IBM Cloud regions "
+                    "with VPC counts. Call show_regional_vpc_graph to "
+                    "populate with live data."
+                ),
+                mime_type="text/html",
+            )
+        ])
 
-        @self.server.read_resource()
-        async def read_resource(uri: str) -> List[TextResourceContents]:
-            if str(uri) == REGIONAL_GRAPH_URI:
-                self._ensure_managers()
-                regions_data = await self.ctx.vpc_manager.get_regional_vpc_counts()
-                ui_resource = create_regional_graph_resource(regions_data)
-                return [
-                    TextResourceContents(
-                        uri=REGIONAL_GRAPH_URI,
-                        mimeType="text/html",
-                        text=ui_resource.resource.text,
-                    )
-                ]
-            raise ValueError(f"Unknown resource URI: {uri}")
+    async def _read_resource(
+        self, ctx: ServerRequestContext, params: ReadResourceRequestParams
+    ) -> ReadResourceResult:
+        if str(params.uri) != REGIONAL_GRAPH_URI:
+            raise MCPError(INVALID_PARAMS, f"Unknown resource URI: {params.uri}")
+        self._ensure_managers()
+        regions_data = await self.ctx.vpc_manager.get_regional_vpc_counts()
+        ui_resource = create_regional_graph_resource(regions_data)
+        return ReadResourceResult(contents=[
+            TextResourceContents(
+                uri=REGIONAL_GRAPH_URI,
+                mime_type="text/html",
+                text=ui_resource.resource.text,
+            )
+        ])
 
-        @self.server.call_tool()
-        async def call_tool(name: str, arguments: Dict[str, Any]):
-            try:
-                self._ensure_managers()
-                result = await tools.call_tool(self.ctx, name, arguments)
-                if isinstance(result, RawContent):
-                    return result.content
-                text = TextContent(type="text", text=json.dumps(result, indent=2))
-                return [text], result
+    async def _call_tool(
+        self, ctx: ServerRequestContext, params: CallToolRequestParams
+    ) -> CallToolResult:
+        try:
+            # The MCP SDK no longer validates arguments against the tool's input schema
+            tools.validate_arguments(params.name, params.arguments)
+            self._ensure_managers()
+            result = await tools.call_tool(self.ctx, params.name, params.arguments)
+        except Exception as e:
+            logger.error(f"Error executing tool {params.name}: {str(e)}")
+            return CallToolResult(
+                content=[TextContent(type="text", text=format_error(e))], is_error=True)
 
-            except Exception as e:
-                logger.error(f"Error executing tool {name}: {str(e)}")
-                # The MCP SDK turns a raised exception into an isError result carrying this text
-                raise ToolExecutionError(format_error(e)) from e
+        if isinstance(result, RawContent):
+            return CallToolResult(content=result.content)
+        return CallToolResult(
+            content=[TextContent(type="text", text=json.dumps(result, indent=2))],
+            structured_content=result)
 
     async def run(self):
         """Run the MCP server"""

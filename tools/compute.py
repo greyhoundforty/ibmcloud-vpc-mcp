@@ -11,7 +11,7 @@ from .registry import ToolContext, register
     Tool(
         name="list_ssh_keys",
         description="List SSH keys in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -50,7 +50,7 @@ async def list_ssh_keys(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_ssh_key",
         description="Get detailed information about an SSH key",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "key_id": {
@@ -77,7 +77,7 @@ async def get_ssh_key(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_images",
         description="List images in a region. Defaults to private (custom) images; set visibility to public for IBM stock images",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -131,7 +131,7 @@ async def list_images(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_image",
         description="Get detailed information about an image",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "image_id": {
@@ -158,7 +158,7 @@ async def get_image(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_placement_groups",
         description="List placement groups in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -192,7 +192,7 @@ async def list_placement_groups(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_placement_group",
         description="Get detailed information about a placement group",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "placement_group_id": {
@@ -219,7 +219,7 @@ async def get_placement_group(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_dedicated_host_groups",
         description="List dedicated host groups in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -268,7 +268,7 @@ async def list_dedicated_host_groups(ctx: ToolContext, arguments: Dict[str, Any]
     Tool(
         name="list_dedicated_hosts",
         description="List dedicated hosts in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -322,7 +322,7 @@ async def list_dedicated_hosts(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_dedicated_host",
         description="Get detailed information about a dedicated host",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "dedicated_host_id": {
@@ -349,7 +349,7 @@ async def get_dedicated_host(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_bare_metal_servers",
         description="List bare metal servers in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -398,7 +398,7 @@ async def list_bare_metal_servers(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_bare_metal_server",
         description="Get detailed information about a bare metal server",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "bare_metal_server_id": {

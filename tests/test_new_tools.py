@@ -52,7 +52,7 @@ class TestToolRegistration:
         registered = {t.name: t for t in tools.list_tools()}
         for name, required in NEW_TOOLS.items():
             assert name in registered, name
-            assert registered[name].inputSchema['required'] == required
+            assert registered[name].input_schema['required'] == required
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize('name,required', NEW_TOOLS.items())

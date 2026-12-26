@@ -13,6 +13,6 @@ from . import (  # noqa: F401  (imported for registration side effects)
     dns,
     write_ops,
 )
-from .registry import RawContent, ToolContext, call_tool, list_tools
+from .registry import RawContent, ToolContext, call_tool, list_tools, validate_arguments
 
-__all__ = ["RawContent", "ToolContext", "call_tool", "list_tools"]
+__all__ = ["RawContent", "ToolContext", "call_tool", "list_tools", "validate_arguments"]

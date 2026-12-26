@@ -6,13 +6,6 @@ from typing import Any, Dict
 from ibm_cloud_sdk_core import ApiException
 
 
-class ToolExecutionError(Exception):
-    """Raised by the server so the MCP SDK reports the call as failed (isError=true).
-
-    The exception message is the JSON produced by `error_payload`.
-    """
-
-
 def error_payload(exc: Exception) -> Dict[str, Any]:
     """Describe `exc` as a JSON-serialisable dict: {'type', 'message', ...}.
 

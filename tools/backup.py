@@ -11,7 +11,7 @@ from .registry import ToolContext, register
     Tool(
         name="list_backup_policies",
         description="List backup policies in a region with optional filtering",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -58,7 +58,7 @@ async def list_backup_policies(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_backup_policy_jobs",
         description="List jobs for a specific backup policy",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "backup_policy_id": {
@@ -125,7 +125,7 @@ async def list_backup_policy_jobs(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_backup_policy_plans",
         description="List plans for a specific backup policy",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "backup_policy_id": {
@@ -157,7 +157,7 @@ async def list_backup_policy_plans(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_backup_policy_summary",
         description="Get comprehensive information about a backup policy including plans and recent jobs",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "backup_policy_id": {
@@ -184,7 +184,7 @@ async def get_backup_policy_summary(ctx: ToolContext, arguments: Dict[str, Any])
     Tool(
         name="analyze_backup_policies",
         description="Analyze backup policies in a region for health and compliance",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {

@@ -11,7 +11,7 @@ from .registry import ToolContext, register
     Tool(
         name="list_transit_gateways",
         description="List all Transit Gateways (global service, not region-scoped)",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "limit": {
@@ -37,7 +37,7 @@ async def list_transit_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_transit_gateway",
         description="Get details for a specific Transit Gateway including routing type",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "transit_gateway_id": {
@@ -59,7 +59,7 @@ async def get_transit_gateway(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_transit_gateway_connections",
         description="List VPC connections for a Transit Gateway",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "transit_gateway_id": {
@@ -96,7 +96,7 @@ async def list_transit_gateway_connections(ctx: ToolContext, arguments: Dict[str
     Tool(
         name="get_transit_gateway_connection",
         description="Get details for a specific Transit Gateway connection",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "transit_gateway_id": {

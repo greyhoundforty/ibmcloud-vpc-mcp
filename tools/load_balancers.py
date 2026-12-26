@@ -11,7 +11,7 @@ from .registry import ToolContext, register
     Tool(
         name="list_load_balancers",
         description="List load balancers in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -45,7 +45,7 @@ async def list_load_balancers(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_load_balancer",
         description="Get detailed information about a load balancer",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "load_balancer_id": {
@@ -72,7 +72,7 @@ async def get_load_balancer(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_load_balancer_listeners",
         description="List listeners of a load balancer",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "load_balancer_id": {
@@ -99,7 +99,7 @@ async def list_load_balancer_listeners(ctx: ToolContext, arguments: Dict[str, An
     Tool(
         name="list_load_balancer_pools",
         description="List backend pools of a load balancer",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "load_balancer_id": {
@@ -126,7 +126,7 @@ async def list_load_balancer_pools(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_load_balancer_pool_members",
         description="List members of a load balancer pool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "load_balancer_id": {

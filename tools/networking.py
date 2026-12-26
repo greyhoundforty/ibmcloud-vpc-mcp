@@ -11,7 +11,7 @@ from .registry import ToolContext, register
     Tool(
         name="list_routing_tables",
         description="List routing tables in a VPC (vpc_id is required)",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -58,7 +58,7 @@ async def list_routing_tables(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_routing_table",
         description="Get detailed information about a specific routing table",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "vpc_id": {
@@ -90,7 +90,7 @@ async def get_routing_table(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="find_routing_table_by_name",
         description="Find a routing table by name and return its UUID and details",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -122,7 +122,7 @@ async def find_routing_table_by_name(ctx: ToolContext, arguments: Dict[str, Any]
     Tool(
         name="list_virtual_network_interfaces",
         description="List virtual network interfaces (VNIs) in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -159,7 +159,7 @@ async def list_virtual_network_interfaces(ctx: ToolContext, arguments: Dict[str,
     Tool(
         name="get_virtual_network_interface",
         description="Get detailed information about a specific virtual network interface (VNI)",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "vni_id": {
@@ -186,7 +186,7 @@ async def get_virtual_network_interface(ctx: ToolContext, arguments: Dict[str, A
     Tool(
         name="list_virtual_network_interface_ips",
         description="List reserved IPs bound to a virtual network interface (VNI)",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "vni_id": {
@@ -228,7 +228,7 @@ async def list_virtual_network_interface_ips(ctx: ToolContext, arguments: Dict[s
     Tool(
         name="list_network_acls",
         description="List network ACLs in a region with optional VPC filtering",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -272,7 +272,7 @@ async def list_network_acls(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_network_acl",
         description="Get detailed information about a network ACL including its rules",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "network_acl_id": {
@@ -299,7 +299,7 @@ async def get_network_acl(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_network_acl_rules",
         description="List rules of a network ACL, optionally filtered by direction",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "network_acl_id": {
@@ -344,7 +344,7 @@ async def list_network_acl_rules(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_endpoint_gateways",
         description="List endpoint gateways (virtual private endpoints) in a region with optional filtering",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -393,7 +393,7 @@ async def list_endpoint_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_endpoint_gateway",
         description="Get detailed information about an endpoint gateway (virtual private endpoint)",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "endpoint_gateway_id": {

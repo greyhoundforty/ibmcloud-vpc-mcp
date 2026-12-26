@@ -11,7 +11,7 @@ from .registry import ToolContext, register
     Tool(
         name="list_security_groups",
         description="List security groups",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -48,7 +48,7 @@ async def list_security_groups(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_security_group",
         description="Get detailed information about a specific security group including rules",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "security_group_id": {
@@ -72,7 +72,7 @@ async def get_security_group(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_security_group_rules",
         description="List all rules for a specific security group",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "security_group_id": {
@@ -96,7 +96,7 @@ async def list_security_group_rules(ctx: ToolContext, arguments: Dict[str, Any])
     Tool(
         name="analyze_ssh_security_groups",
         description="Find security groups with SSH access open to 0.0.0.0/0",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -120,7 +120,7 @@ async def analyze_ssh_security_groups(ctx: ToolContext, arguments: Dict[str, Any
     Tool(
         name="analyze_security_groups_by_protocol",
         description="Analyze security groups for specific protocol/port combinations from a source CIDR",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -163,7 +163,7 @@ async def analyze_security_groups_by_protocol(ctx: ToolContext, arguments: Dict[
     Tool(
         name="list_flow_log_collectors",
         description="List flow log collectors in a region with optional filtering",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -220,7 +220,7 @@ async def list_flow_log_collectors(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_flow_log_collector",
         description="Get detailed information about a specific flow log collector",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "flow_log_collector_id": {
@@ -247,7 +247,7 @@ async def get_flow_log_collector(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="analyze_flow_log_collectors",
         description="Analyze flow log collectors in a region, showing active/inactive status grouped by target resource type",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {

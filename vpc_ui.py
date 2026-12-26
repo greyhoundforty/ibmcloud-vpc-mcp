@@ -2,8 +2,8 @@
 IBM Cloud VPC MCP-UI Regional Graph
 
 Generates an interactive SVG world-map visualisation of IBM Cloud VPC
-resources using the mcp-ui-server package, suitable for embedding in
-MCP tool responses (legacy embedded-resource pattern).
+resources, suitable for embedding in MCP tool responses (the mcp-ui
+embedded-resource pattern: an HTML text resource with a ui:// URI).
 
 Map rendering uses D3.js (geoNaturalEarth1 projection) + Natural Earth
 TopoJSON data loaded from CDN — no tile server required.
@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from mcp_ui_server import UIResource, create_ui_resource
+from mcp.types import EmbeddedResource, TextResourceContents
 
 # ---------------------------------------------------------------------------
 # Region metadata: region_id → display details
@@ -425,22 +425,19 @@ REGIONAL_GRAPH_URI = "ui://ibm-vpc/regional-graph"
 def create_regional_graph_resource(
     regions_data: list[dict[str, Any]],
     uri: str = REGIONAL_GRAPH_URI,
-) -> UIResource:
+) -> EmbeddedResource:
     """
-    Build a mcp-ui UIResource containing the interactive regional VPC map.
+    Build an mcp-ui embedded resource containing the interactive regional VPC map.
 
     Args:
         regions_data: List of dicts with keys region_id, vpc_count, vpc_names.
         uri:          MCP resource URI (defaults to REGIONAL_GRAPH_URI).
 
     Returns:
-        UIResource ready for embedding in an MCP tool response.
+        EmbeddedResource ready for embedding in an MCP tool response.
     """
     html = build_regional_graph_html(regions_data)
-    return create_ui_resource(
-        {
-            "uri": uri,
-            "content": {"type": "rawHtml", "htmlString": html},
-            "encoding": "text",
-        }
+    return EmbeddedResource(
+        type="resource",
+        resource=TextResourceContents(uri=uri, mime_type="text/html", text=html),
     )

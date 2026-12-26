@@ -11,7 +11,7 @@ from .registry import ToolContext, register
     Tool(
         name="list_volumes",
         description="List block storage volumes in a region with optional filtering",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -78,7 +78,7 @@ async def list_volumes(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_volume_profiles",
         description="List available volume profiles in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -110,7 +110,7 @@ async def list_volume_profiles(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_volume",
         description="Get detailed information about a specific volume",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "volume_id": {
@@ -137,7 +137,7 @@ async def get_volume(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="analyze_storage_usage",
         description="Analyze block storage usage in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -159,7 +159,7 @@ async def analyze_storage_usage(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_shares",
         description="List file shares in a region with optional filtering",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -211,7 +211,7 @@ async def list_shares(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_share",
         description="Get detailed information about a specific file share",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "share_id": {
@@ -238,7 +238,7 @@ async def get_share(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_share_profiles",
         description="List available file share profiles in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -275,7 +275,7 @@ async def list_share_profiles(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_snapshots",
         description="List block storage snapshots in a region with optional filtering",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -327,7 +327,7 @@ async def list_snapshots(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_snapshot",
         description="Get detailed information about a specific snapshot",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "snapshot_id": {
@@ -354,7 +354,7 @@ async def get_snapshot(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="analyze_snapshot_usage",
         description="Analyze snapshot usage in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {

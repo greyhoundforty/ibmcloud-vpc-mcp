@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from ibm_cloud_sdk_core import ApiException
 from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
-from mcp.types import CallToolRequest, CallToolRequestParams
+from mcp.types import CallToolRequestParams
 
 import pagination
 from tools.errors import error_payload, format_error
@@ -148,6 +148,10 @@ class TestErrorPayload:
         assert json.loads(format_error(KeyError('region')))['error']['type'] == 'invalid_arguments'
 
 
+async def call(server, name, arguments):
+    return await server._call_tool(None, CallToolRequestParams(name=name, arguments=arguments))
+
+
 class TestServerErrorResult:
     @pytest.mark.asyncio
     async def test_failed_call_is_flagged_and_structured(self, monkeypatch):
@@ -155,27 +159,37 @@ class TestServerErrorResult:
         server = VPCMCPServer()
         server.ctx.vpc_manager = MagicMock()
         server.ctx.vpc_manager.get_vpc.side_effect = ApiException(404, message='VPC not found')
-        handler = server.server.request_handlers[CallToolRequest]
 
-        result = await handler(CallToolRequest(
-            method='tools/call',
-            params=CallToolRequestParams(name='get_vpc', arguments={'vpc_id': 'v', 'region': 'us-south'})))
+        result = await call(server, 'get_vpc', {'vpc_id': 'v', 'region': 'us-south'})
 
-        assert result.root.isError is True
-        body = json.loads(result.root.content[0].text)
+        assert result.is_error is True
+        body = json.loads(result.content[0].text)
         assert body['error']['status_code'] == 404
 
     @pytest.mark.asyncio
     async def test_missing_argument_is_flagged_as_error(self):
         server = VPCMCPServer()
         server.ctx.vpc_manager = MagicMock()
-        handler = server.server.request_handlers[CallToolRequest]
 
-        result = await handler(CallToolRequest(
-            method='tools/call', params=CallToolRequestParams(name='get_vpc', arguments={})))
+        result = await call(server, 'get_vpc', {})
 
-        # Newer MCP SDKs reject the call during schema validation, older ones reach our handler
-        assert result.root.isError is True
+        assert result.is_error is True
+        body = json.loads(result.content[0].text)
+        assert body['error']['type'] == 'invalid_request'
+        assert body['error']['message'] == "Invalid arguments for get_vpc: 'vpc_id' is a required property"
+        server.ctx.vpc_manager.get_vpc.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_wrongly_typed_argument_is_flagged_as_error(self):
+        server = VPCMCPServer()
+        server.ctx.vpc_manager = MagicMock()
+
+        result = await call(server, 'list_instances', {'region': 'us-south', 'limit': 'ten'})
+
+        assert result.is_error is True
+        body = json.loads(result.content[0].text)
+        assert body['error']['message'] == "Invalid arguments for list_instances: 'ten' is not of type 'integer'"
+        server.ctx.vpc_manager.list_instances.assert_not_called()
 
 
 class TestServerStructuredResult:
@@ -184,15 +198,12 @@ class TestServerStructuredResult:
         server = VPCMCPServer()
         server.ctx.vpc_manager = MagicMock()
         server.ctx.vpc_manager.get_vpc = AsyncMock(return_value={'id': 'vpc-1', 'region': 'us-south'})
-        handler = server.server.request_handlers[CallToolRequest]
 
-        result = await handler(CallToolRequest(
-            method='tools/call',
-            params=CallToolRequestParams(name='get_vpc', arguments={'vpc_id': 'vpc-1', 'region': 'us-south'})))
+        result = await call(server, 'get_vpc', {'vpc_id': 'vpc-1', 'region': 'us-south'})
 
-        assert result.root.isError is False
-        assert result.root.structuredContent == {'id': 'vpc-1', 'region': 'us-south'}
-        assert json.loads(result.root.content[0].text) == result.root.structuredContent
+        assert result.is_error is False
+        assert result.structured_content == {'id': 'vpc-1', 'region': 'us-south'}
+        assert json.loads(result.content[0].text) == result.structured_content
 
 
 class TestStoragePagination:

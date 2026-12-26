@@ -4,6 +4,7 @@ import os
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
+import jsonschema
 from mcp.types import Tool, ToolAnnotations
 
 
@@ -28,12 +29,12 @@ _TOOLS: Dict[str, Tuple[Tool, Handler]] = {}
 
 # Every tool only reads IBM Cloud state: safe to retry, never destructive.
 _READ_ONLY = ToolAnnotations(
-    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)
+    read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
 
 # Tool results are JSON objects (also returned as structuredContent).
 _OBJECT_OUTPUT = {"type": "object"}
 
-# Tools that change IBM Cloud state (annotated readOnlyHint=False) are only
+# Tools that change IBM Cloud state (annotated read_only_hint=False) are only
 # listed and callable when this environment variable is set to a true value.
 WRITE_ENV_VAR = "VPC_MCP_ALLOW_WRITE"
 
@@ -43,7 +44,7 @@ def write_enabled() -> bool:
 
 
 def is_write_tool(tool: Tool) -> bool:
-    return tool.annotations.readOnlyHint is False
+    return tool.annotations.read_only_hint is False
 
 
 def register(tool: Tool, structured: bool = True) -> Callable[[Handler], Handler]:
@@ -54,8 +55,8 @@ def register(tool: Tool, structured: bool = True) -> Callable[[Handler], Handler
     """
     if tool.annotations is None:
         tool.annotations = _READ_ONLY
-    if structured and tool.outputSchema is None:
-        tool.outputSchema = _OBJECT_OUTPUT
+    if structured and tool.output_schema is None:
+        tool.output_schema = _OBJECT_OUTPUT
 
     def decorator(handler: Handler) -> Handler:
         if tool.name in _TOOLS:
@@ -68,6 +69,17 @@ def register(tool: Tool, structured: bool = True) -> Callable[[Handler], Handler
 def list_tools() -> List[Tool]:
     allow_write = write_enabled()
     return [tool for tool, _ in _TOOLS.values() if allow_write or not is_write_tool(tool)]
+
+
+def validate_arguments(name: str, arguments: Optional[Dict[str, Any]]) -> None:
+    """Check `arguments` against the tool's input schema; raise ValueError if they do not match."""
+    entry = _TOOLS.get(name)
+    if entry is None:
+        return
+    try:
+        jsonschema.validate(arguments or {}, entry[0].input_schema)
+    except jsonschema.ValidationError as e:
+        raise ValueError(f"Invalid arguments for {name}: {e.message}") from e
 
 
 async def call_tool(ctx: ToolContext, name: str, arguments: Optional[Dict[str, Any]]) -> Any:

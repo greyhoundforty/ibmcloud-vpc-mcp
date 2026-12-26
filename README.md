@@ -16,7 +16,7 @@ An MCP server for IBM Cloud VPC resource management. Exposes VPC infrastructure 
 
 ## 🗺️ Regional VPC Graph
 
-The `show_regional_vpc_graph` tool generates a self-contained interactive HTML visualisation, powered by the [`mcp-ui-server`](https://pypi.org/project/mcp-ui-server/) Python package.
+The `show_regional_vpc_graph` tool generates a self-contained interactive HTML visualisation, returned as an [MCP-UI](https://mcpui.dev) embedded resource.
 
 ### How it works
 

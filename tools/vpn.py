@@ -11,7 +11,7 @@ from .registry import ToolContext, register
     Tool(
         name="list_vpn_gateways",
         description="List VPN gateways in a region with optional VPC filtering",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -48,7 +48,7 @@ async def list_vpn_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_vpn_gateway",
         description="Get detailed information about a specific VPN gateway",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "vpn_gateway_id": {
@@ -75,7 +75,7 @@ async def get_vpn_gateway(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_vpn_servers",
         description="List VPN servers in a region with optional name filtering",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -112,7 +112,7 @@ async def list_vpn_servers(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_vpn_server", 
         description="Get detailed information about a specific VPN server",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "vpn_server_id": {
@@ -139,7 +139,7 @@ async def get_vpn_server(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_ike_policy",
         description="Get detailed information about a specific IKE policy",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "ike_policy_id": {
@@ -166,7 +166,7 @@ async def get_ike_policy(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_ipsec_policy",
         description="Get detailed information about a specific IPsec policy",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "ipsec_policy_id": {
@@ -193,7 +193,7 @@ async def get_ipsec_policy(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_vpn_server_client_configuration",
         description="Get client configuration for a VPN server",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "vpn_server_id": {
@@ -220,7 +220,7 @@ async def get_vpn_server_client_configuration(ctx: ToolContext, arguments: Dict[
     Tool(
         name="list_vpn_server_routes",
         description="List routes for a VPN server",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "vpn_server_id": {
@@ -257,7 +257,7 @@ async def list_vpn_server_routes(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_vpn_server_clients",
         description="List clients connected to a VPN server",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "vpn_server_id": {

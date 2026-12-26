@@ -12,7 +12,7 @@ from .registry import RawContent, ToolContext, register
     Tool(
         name="list_regions",
         description="List all available IBM Cloud VPC regions",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {}
         }
@@ -26,7 +26,7 @@ async def list_regions(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_vpcs",
         description="List VPCs in account or specific region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -45,7 +45,7 @@ async def list_vpcs(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_vpc",
         description="Get details of a specific VPC",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "vpc_id": {
@@ -69,7 +69,7 @@ async def get_vpc(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_subnets",
         description="List subnets in a VPC or region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -106,7 +106,7 @@ async def list_subnets(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_instances",
         description="List compute instances",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -143,7 +143,7 @@ async def list_instances(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_instance_profiles",
         description="List available instance profiles",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -163,7 +163,7 @@ async def list_instance_profiles(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_public_gateways",
         description="List public gateways",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -200,7 +200,7 @@ async def list_public_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_floating_ips",
         description="List all floating IPs in a region",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {
@@ -232,7 +232,7 @@ async def list_floating_ips(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_vpc_resources_summary",
         description="Get a summary of all resources in a VPC including security analysis",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "vpc_id": {
@@ -260,7 +260,7 @@ async def get_vpc_resources_summary(ctx: ToolContext, arguments: Dict[str, Any])
             "showing VPC counts. Returns a clickable HTML visualisation "
             "rendered inline by MCP-UI compatible hosts."
         ),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {}
         }
@@ -275,7 +275,7 @@ async def show_regional_vpc_graph(ctx: ToolContext, arguments: Dict[str, Any]):
             type="resource",
             resource=TextResourceContents(
                 uri=REGIONAL_GRAPH_URI,
-                mimeType="text/html",
+                mime_type="text/html",
                 text=ui_resource.resource.text,
             ),
         )
@@ -286,7 +286,7 @@ async def show_regional_vpc_graph(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_instance",
         description="Get detailed information about a specific compute instance",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "instance_id": {
@@ -313,7 +313,7 @@ async def get_instance(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_instance_network_interfaces",
         description="List network interfaces attached to an instance",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "instance_id": {
@@ -340,7 +340,7 @@ async def list_instance_network_interfaces(ctx: ToolContext, arguments: Dict[str
     Tool(
         name="list_instance_volume_attachments",
         description="List volume attachments of an instance",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "instance_id": {
@@ -372,7 +372,7 @@ async def list_instance_volume_attachments(ctx: ToolContext, arguments: Dict[str
             "network ACLs and security groups that nothing uses. Default ACLs and security groups "
             "are ignored."
         ),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "region": {

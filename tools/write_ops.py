@@ -13,7 +13,7 @@ from .registry import ToolContext, register
 
 def _annotations(destructive: bool, idempotent: bool) -> ToolAnnotations:
     return ToolAnnotations(
-        readOnlyHint=False, destructiveHint=destructive, idempotentHint=idempotent, openWorldHint=True)
+        read_only_hint=False, destructive_hint=destructive, idempotent_hint=idempotent, open_world_hint=True)
 
 
 def _instance_schema(**extra_properties: Dict[str, Any]) -> Dict[str, Any]:
@@ -57,7 +57,7 @@ async def _preview_or_run(ctx: ToolContext, arguments: Dict[str, Any], action: s
     Tool(
         name="start_instance",
         description="Start a stopped instance. Changes resources: requires confirm=true, otherwise only previews.",
-        inputSchema=_instance_schema(),
+        input_schema=_instance_schema(),
         annotations=_annotations(destructive=False, idempotent=True),
     )
 )
@@ -70,7 +70,7 @@ async def start_instance(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="stop_instance",
         description="Stop a running instance. Interrupts its workload: requires confirm=true, otherwise only previews.",
-        inputSchema=_instance_schema(force={
+        input_schema=_instance_schema(force={
             "type": "boolean",
             "description": "Stop immediately without a graceful shutdown (default false)"
         }),
@@ -86,7 +86,7 @@ async def stop_instance(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="reboot_instance",
         description="Reboot an instance. Interrupts its workload: requires confirm=true, otherwise only previews.",
-        inputSchema=_instance_schema(force={
+        input_schema=_instance_schema(force={
             "type": "boolean",
             "description": "Reboot immediately without a graceful shutdown (default false)"
         }),
@@ -102,7 +102,7 @@ async def reboot_instance(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="delete_instance",
         description="Permanently delete an instance. Irreversible: requires confirm=true, otherwise only previews.",
-        inputSchema=_instance_schema(),
+        input_schema=_instance_schema(),
         annotations=_annotations(destructive=True, idempotent=True),
     )
 )

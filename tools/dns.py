@@ -11,7 +11,7 @@ from .registry import ToolContext, register
     Tool(
         name="list_dns_zones",
         description="List DNS zones in an IBM Cloud DNS Services instance (global service, not region-scoped)",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "instance_id": {
@@ -50,7 +50,7 @@ async def list_dns_zones(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="get_dns_zone",
         description="Get details of a DNS zone",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "instance_id": {
@@ -77,7 +77,7 @@ async def get_dns_zone(ctx: ToolContext, arguments: Dict[str, Any]):
     Tool(
         name="list_dns_records",
         description="List resource records in a DNS zone",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "instance_id": {

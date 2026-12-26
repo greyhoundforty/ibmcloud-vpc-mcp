@@ -64,14 +64,14 @@ async def test_call_refused_when_disabled(monkeypatch, ctx, name):
 def test_write_tool_annotations(write_on):
     by_name = {t.name: t for t in tools.list_tools()}
     for name in WRITE_TOOLS:
-        assert by_name[name].annotations.readOnlyHint is False
-    assert by_name['start_instance'].annotations.destructiveHint is False
+        assert by_name[name].annotations.read_only_hint is False
+    assert by_name['start_instance'].annotations.destructive_hint is False
     for name in ('stop_instance', 'reboot_instance', 'delete_instance'):
-        assert by_name[name].annotations.destructiveHint is True
+        assert by_name[name].annotations.destructive_hint is True
     for name in WRITE_TOOLS:
-        props = by_name[name].inputSchema['properties']
+        props = by_name[name].input_schema['properties']
         assert 'confirm' in props and 'dry_run' in props
-        assert 'confirm' not in by_name[name].inputSchema['required']
+        assert 'confirm' not in by_name[name].input_schema['required']
 
 
 @pytest.mark.parametrize('name', WRITE_TOOLS)

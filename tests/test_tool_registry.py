@@ -18,7 +18,7 @@ def test_tool_names_are_unique():
 
 @pytest.mark.parametrize('tool', ALL_TOOLS, ids=lambda t: t.name)
 def test_schema_is_well_formed(tool):
-    schema = tool.inputSchema
+    schema = tool.input_schema
     assert schema['type'] == 'object'
     assert tool.description
     assert set(schema.get('required', [])) <= set(schema['properties'])
@@ -27,7 +27,7 @@ def test_schema_is_well_formed(tool):
 @pytest.mark.parametrize('tool', ALL_TOOLS, ids=lambda t: t.name)
 async def test_dispatches_with_only_required_arguments(tool):
     ctx = ToolContext(vpc_manager=AsyncMock(), storage_manager=AsyncMock())
-    arguments = {name: 'x' for name in tool.inputSchema.get('required', [])}
+    arguments = {name: 'x' for name in tool.input_schema.get('required', [])}
 
     result = await tools.call_tool(ctx, tool.name, arguments)
 
@@ -42,7 +42,7 @@ async def test_graph_tool_returns_raw_content():
     result = await tools.call_tool(ctx, 'show_regional_vpc_graph', {})
 
     assert isinstance(result, RawContent)
-    assert result.content[0].resource.mimeType == 'text/html'
+    assert result.content[0].resource.mime_type == 'text/html'
 
 
 async def test_unknown_tool_raises():
@@ -52,15 +52,15 @@ async def test_unknown_tool_raises():
 
 @pytest.mark.parametrize('tool', ALL_TOOLS, ids=lambda t: t.name)
 def test_tools_are_annotated_read_only(tool):
-    assert tool.annotations.readOnlyHint is True
-    assert tool.annotations.destructiveHint is False
-    assert tool.annotations.idempotentHint is True
+    assert tool.annotations.read_only_hint is True
+    assert tool.annotations.destructive_hint is False
+    assert tool.annotations.idempotent_hint is True
 
 
 @pytest.mark.parametrize('tool', ALL_TOOLS, ids=lambda t: t.name)
 def test_output_schema_matches_handler_return_type(tool):
     # Only the graph tool returns raw content blocks instead of a JSON object
     if tool.name == 'show_regional_vpc_graph':
-        assert tool.outputSchema is None
+        assert tool.output_schema is None
     else:
-        assert tool.outputSchema == {'type': 'object'}
+        assert tool.output_schema == {'type': 'object'}
