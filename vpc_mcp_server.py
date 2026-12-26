@@ -85,16 +85,14 @@ class VPCMCPServer:
             raise ValueError(f"Unknown resource URI: {uri}")
 
         @self.server.call_tool()
-        async def call_tool(name: str, arguments: Dict[str, Any]) -> List[TextContent]:
+        async def call_tool(name: str, arguments: Dict[str, Any]):
             try:
                 self._ensure_managers()
                 result = await tools.call_tool(self.ctx, name, arguments)
                 if isinstance(result, RawContent):
                     return result.content
-                return [TextContent(
-                    type="text",
-                    text=json.dumps(result, indent=2)
-                )]
+                text = TextContent(type="text", text=json.dumps(result, indent=2))
+                return [text], result
 
             except Exception as e:
                 logger.error(f"Error executing tool {name}: {str(e)}")

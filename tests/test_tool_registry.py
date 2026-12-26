@@ -48,3 +48,19 @@ async def test_graph_tool_returns_raw_content():
 async def test_unknown_tool_raises():
     with pytest.raises(ValueError, match='Unknown tool'):
         await tools.call_tool(ToolContext(), 'no_such_tool', {})
+
+
+@pytest.mark.parametrize('tool', ALL_TOOLS, ids=lambda t: t.name)
+def test_tools_are_annotated_read_only(tool):
+    assert tool.annotations.readOnlyHint is True
+    assert tool.annotations.destructiveHint is False
+    assert tool.annotations.idempotentHint is True
+
+
+@pytest.mark.parametrize('tool', ALL_TOOLS, ids=lambda t: t.name)
+def test_output_schema_matches_handler_return_type(tool):
+    # Only the graph tool returns raw content blocks instead of a JSON object
+    if tool.name == 'show_regional_vpc_graph':
+        assert tool.outputSchema is None
+    else:
+        assert tool.outputSchema == {'type': 'object'}

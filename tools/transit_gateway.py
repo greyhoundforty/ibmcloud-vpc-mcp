@@ -16,11 +16,11 @@ from .registry import ToolContext, register
             "properties": {
                 "limit": {
                     "type": "integer",
-                    "description": "Maximum number of gateways to return (default 50)"
+                    "description": "Maximum number of gateways per page (optional; omit to return all)"
                 },
                 "start": {
                     "type": "string",
-                    "description": "Pagination start token (optional)"
+                    "description": "Pagination start token from a previous next_start (optional)"
                 }
             }
         }
@@ -28,7 +28,7 @@ from .registry import ToolContext, register
 )
 async def list_transit_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
     return await ctx.vpc_manager.list_transit_gateways(
-        limit=arguments.get('limit', 50),
+        limit=arguments.get('limit'),
         start=arguments.get('start')
     )
 
@@ -72,11 +72,11 @@ async def get_transit_gateway(ctx: ToolContext, arguments: Dict[str, Any]):
                 },
                 "limit": {
                     "type": "integer",
-                    "description": "Maximum number of connections to return (default 50)"
+                    "description": "Maximum number of connections per page (optional; omit to return all)"
                 },
                 "start": {
                     "type": "string",
-                    "description": "Pagination start token (optional)"
+                    "description": "Pagination start token from a previous next_start (optional)"
                 }
             },
             "required": ["transit_gateway_id"]
@@ -87,7 +87,7 @@ async def list_transit_gateway_connections(ctx: ToolContext, arguments: Dict[str
     return await ctx.vpc_manager.list_transit_gateway_connections(
         arguments['transit_gateway_id'],
         name=arguments.get('name'),
-        limit=arguments.get('limit', 50),
+        limit=arguments.get('limit'),
         start=arguments.get('start')
     )
 

@@ -19,6 +19,7 @@ COPY vpc_mcp_server.py .
 COPY vpc_ui.py .
 COPY utils.py .
 COPY storage.py .
+COPY pagination.py .
 COPY tools/ tools/
 
 # Create non-root user

@@ -4,13 +4,13 @@ Tests for consistent pagination (limit/start/next_start) and structured tool err
 
 import json
 import pytest
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from ibm_cloud_sdk_core import ApiException
 from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
 from mcp.types import CallToolRequest, CallToolRequestParams
 
-import utils
+import pagination
 from tools.errors import error_payload, format_error
 from utils import VPCManager
 from vpc_mcp_server import VPCMCPServer
@@ -30,11 +30,14 @@ def page(key, items, next_start=None, total=None):
 
 class TestStartToken:
     def test_extracts_start_from_next_href(self):
-        assert utils._start_token({'next': {'href': 'https://x/v1/vpcs?limit=50&start=abc%3D'}}) == 'abc='
+        assert pagination.start_token({'next': {'href': 'https://x/v1/vpcs?limit=50&start=abc%3D'}}) == 'abc='
+
+    def test_prefers_explicit_start_field(self):
+        assert pagination.start_token({'next': {'href': 'https://x/tgw', 'start': 'tok'}}) == 'tok'
 
     def test_no_next_page(self):
-        assert utils._start_token({'vpcs': []}) is None
-        assert utils._next_start_meta({}) == {}
+        assert pagination.start_token({'vpcs': []}) is None
+        assert pagination.next_start_meta({}) == {}
 
 
 class TestPagination:
@@ -173,3 +176,113 @@ class TestServerErrorResult:
 
         # Newer MCP SDKs reject the call during schema validation, older ones reach our handler
         assert result.root.isError is True
+
+
+class TestServerStructuredResult:
+    @pytest.mark.asyncio
+    async def test_successful_call_returns_text_and_structured_content(self):
+        server = VPCMCPServer()
+        server.ctx.vpc_manager = MagicMock()
+        server.ctx.vpc_manager.get_vpc = AsyncMock(return_value={'id': 'vpc-1', 'region': 'us-south'})
+        handler = server.server.request_handlers[CallToolRequest]
+
+        result = await handler(CallToolRequest(
+            method='tools/call',
+            params=CallToolRequestParams(name='get_vpc', arguments={'vpc_id': 'vpc-1', 'region': 'us-south'})))
+
+        assert result.root.isError is False
+        assert result.root.structuredContent == {'id': 'vpc-1', 'region': 'us-south'}
+        assert json.loads(result.root.content[0].text) == result.root.structuredContent
+
+
+class TestStoragePagination:
+    @pytest.fixture
+    def storage(self):
+        from storage import StorageManager
+        return StorageManager(None, Mock(spec=IAMAuthenticator))
+
+    @pytest.mark.asyncio
+    async def test_list_volumes_fetches_all_pages_by_default(self, storage):
+        volume = lambda i: {'id': f'v{i}', 'name': f'vol{i}', 'capacity': 10}
+        service = MagicMock()
+        service.list_volumes.side_effect = [
+            page('volumes', [volume(1), volume(2)], next_start='p2'),
+            page('volumes', [volume(3)]),
+        ]
+        with patch.object(storage, '_get_vpc_client', return_value=service):
+            result = await storage.list_volumes('us-south')
+
+        assert result['count'] == 3
+        assert 'next_start' not in result
+        assert service.list_volumes.call_args_list[1].kwargs['start'] == 'p2'
+
+    @pytest.mark.asyncio
+    async def test_list_snapshots_with_limit_reports_next_start(self, storage):
+        service = MagicMock()
+        service.list_snapshots.return_value = page('snapshots', [{'id': 's1', 'name': 'snap'}], next_start='p2')
+        with patch.object(storage, '_get_vpc_client', return_value=service):
+            result = await storage.list_snapshots('us-south', limit=1)
+
+        assert result['next_start'] == 'p2'
+        assert service.list_snapshots.call_count == 1
+
+    @pytest.mark.asyncio
+    async def test_analyze_storage_usage_counts_every_page(self, storage):
+        volume = lambda i: {'id': f'v{i}', 'name': f'vol{i}', 'capacity': 100,
+                            'profile': {'name': 'general-purpose'}, 'zone': {'name': 'us-south-1'}, 'iops': 3000}
+        service = MagicMock()
+        service.list_volumes.side_effect = [
+            page('volumes', [volume(1)], next_start='p2'),
+            page('volumes', [volume(2)]),
+        ]
+        with patch.object(storage, '_get_vpc_client', return_value=service):
+            result = await storage.analyze_storage_usage('us-south')
+
+        assert 'error' not in result
+        assert result['summary']['total_volumes'] == 2
+        assert result['summary']['total_capacity_gb'] == 200
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize('method,args', [
+        ('list_volumes', ('us-south',)),
+        ('list_snapshots', ('us-south',)),
+        ('get_snapshot', ('snap-1', 'us-south')),
+        ('analyze_snapshot_usage', ('us-south',)),
+        ('analyze_storage_usage', ('us-south',)),
+    ])
+    async def test_api_errors_propagate(self, storage, method, args):
+        service = MagicMock()
+        for name in ('list_volumes', 'list_snapshots', 'get_snapshot'):
+            getattr(service, name).side_effect = RuntimeError('boom')
+        with patch.object(storage, '_get_vpc_client', return_value=service):
+            with pytest.raises(RuntimeError, match='boom'):
+                await getattr(storage, method)(*args)
+
+
+class TestTransitGatewayPagination:
+    @pytest.mark.asyncio
+    async def test_list_transit_gateways_fetches_all_pages(self, vpc_manager):
+        client = MagicMock()
+        first = {'transit_gateways': [{'id': 'g1'}], 'next': {'href': 'https://tgw/x', 'start': 'tok'}}
+        second = {'transit_gateways': [{'id': 'g2'}]}
+        client.list_transit_gateways.side_effect = [
+            MagicMock(get_result=MagicMock(return_value=first)),
+            MagicMock(get_result=MagicMock(return_value=second)),
+        ]
+        with patch.object(vpc_manager, '_get_tgw_client', return_value=client):
+            result = await vpc_manager.list_transit_gateways()
+
+        assert [g['id'] for g in result['transit_gateways']] == ['g1', 'g2']
+        assert client.list_transit_gateways.call_args_list[1].kwargs['start'] == 'tok'
+
+    @pytest.mark.asyncio
+    async def test_list_connections_single_page_reports_next_start(self, vpc_manager):
+        client = MagicMock()
+        body = {'connections': [{'id': 'c1'}], 'next': {'href': 'https://tgw/x', 'start': 'tok'}}
+        client.list_transit_gateway_connections.return_value = MagicMock(
+            get_result=MagicMock(return_value=body))
+        with patch.object(vpc_manager, '_get_tgw_client', return_value=client):
+            result = await vpc_manager.list_transit_gateway_connections('tg-1', limit=1)
+
+        client.list_transit_gateway_connections.assert_called_once_with(transit_gateway_id='tg-1', limit=1)
+        assert result['next_start'] == 'tok'

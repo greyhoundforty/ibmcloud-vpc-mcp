@@ -7,34 +7,20 @@ import logging
 import re
 from typing import Dict, List, Any, Optional
 from datetime import datetime
-from urllib.parse import parse_qs, urlparse
 
 import ibm_vpc
 from ibm_cloud_sdk_core import ApiException
 from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
-from ibm_cloud_networking_services import TransitGatewayApisV1
+from ibm_cloud_networking_services import DnsSvcsV1, TransitGatewayApisV1
+
+from pagination import fetch_all_pages, next_start_meta
 
 logger = logging.getLogger(__name__)
 
 _REGION_PATTERN = re.compile(r'[a-z]{2}-[a-z0-9]+')
 
-# Page size used when a list tool is asked for everything (VPC API maximum is 100)
-_ALL_PAGES_LIMIT = 100
-
-
-def _start_token(response: Dict[str, Any]) -> Optional[str]:
-    """Extract the `start` token of the next page from a VPC list response, if any"""
-    href = (response.get('next') or {}).get('href')
-    if not href:
-        return None
-    return parse_qs(urlparse(href).query).get('start', [None])[0]
-
-
-def _next_start_meta(response: Dict[str, Any]) -> Dict[str, str]:
-    """{'next_start': token} when the response has a next page, else {}"""
-    token = _start_token(response)
-    return {'next_start': token} if token else {}
-
+# Page size when fetching every page of a DNS Services list (API maximum is 200)
+DNS_PAGE_LIMIT = 200
 
 class VPCManager:
     """Manages IBM Cloud VPC operations"""
@@ -44,6 +30,7 @@ class VPCManager:
         self.vpc_clients = {}  # Cache VPC clients by region
         self.regions = []
         self._tgw_client: Optional[TransitGatewayApisV1] = None
+        self._dns_client: Optional[DnsSvcsV1] = None
 
 
     def _get_tgw_client(self) -> TransitGatewayApisV1:
@@ -54,6 +41,12 @@ class VPCManager:
                 authenticator=self.authenticator,
             )
         return self._tgw_client
+
+    def _get_dns_client(self) -> DnsSvcsV1:
+        """Get or create the (global) DNS Services client."""
+        if self._dns_client is None:
+            self._dns_client = DnsSvcsV1(authenticator=self.authenticator)
+        return self._dns_client
 
     def _get_vpc_client(self, region: str) -> ibm_vpc.VpcV1:
         """Get or create VPC client for a specific region"""
@@ -480,7 +473,7 @@ class VPCManager:
                 routing_tables = [rt for rt in routing_tables if name.lower() in rt['name'].lower()]
             
             return {
-                **_next_start_meta(response),
+                **next_start_meta(response),
                 'routing_tables': routing_tables,
                 'count': len(routing_tables),
                 'region': region,
@@ -667,7 +660,7 @@ class VPCManager:
                 policy['region'] = region
             
             return {
-                **_next_start_meta(response),
+                **next_start_meta(response),
                 'backup_policies': policies,
                 'count': len(policies),
                 'region': region,
@@ -720,7 +713,7 @@ class VPCManager:
                 status_summary[job_status] = status_summary.get(job_status, 0) + 1
             
             return {
-                **_next_start_meta(response),
+                **next_start_meta(response),
                 'jobs': jobs,
                 'count': len(jobs),
                 'backup_policy_id': backup_policy_id,
@@ -989,7 +982,7 @@ class VPCManager:
                 gateway['region'] = region
             
             return {
-                **_next_start_meta(response),
+                **next_start_meta(response),
                 'vpn_gateways': gateways,
                 'count': len(gateways),
                 'region': region,
@@ -1034,7 +1027,7 @@ class VPCManager:
                 server['region'] = region
             
             return {
-                **_next_start_meta(response),
+                **next_start_meta(response),
                 'vpn_servers': servers,
                 'count': len(servers),
                 'region': region
@@ -1177,7 +1170,7 @@ class VPCManager:
                 client['vpn_server_id'] = vpn_server_id
             
             return {
-                **_next_start_meta(response),
+                **next_start_meta(response),
                 'vpn_server_id': vpn_server_id,
                 'clients': clients,
                 'count': len(clients),
@@ -1208,7 +1201,7 @@ class VPCManager:
                 vni['region'] = region
 
             return {
-                **_next_start_meta(response),
+                **next_start_meta(response),
                 'virtual_network_interfaces': vnis,
                 'count': len(vnis),
                 'region': region,
@@ -1252,7 +1245,7 @@ class VPCManager:
                 ip['region'] = region
 
             return {
-                **_next_start_meta(response),
+                **next_start_meta(response),
                 'virtual_network_interface_id': vni_id,
                 'ips': ips,
                 'count': len(ips),
@@ -1295,7 +1288,7 @@ class VPCManager:
                 collector['region'] = region
 
             return {
-                **_next_start_meta(response),
+                **next_start_meta(response),
                 'flow_log_collectors': collectors,
                 'count': len(collectors),
                 'region': region,
@@ -1376,21 +1369,20 @@ class VPCManager:
     # Transit Gateway methods
     # ------------------------------------------------------------------
 
-    async def list_transit_gateways(self, limit: int = 50,
+    async def list_transit_gateways(self, limit: Optional[int] = None,
                                     start: Optional[str] = None) -> Dict[str, Any]:
-        """List all Transit Gateways (global service, not region-scoped)."""
+        """List Transit Gateways (global service, not region-scoped). All pages unless limit/start is given."""
         try:
             client = self._get_tgw_client()
-            response = client.list_transit_gateways(
-                limit=limit,
-                start=start,
-            ).get_result()
+            params = {k: v for k, v in {'limit': limit, 'start': start}.items() if v is not None}
+            response = fetch_all_pages(client.list_transit_gateways, 'transit_gateways', params)
             gateways = response.get('transit_gateways', [])
             return {
                 'transit_gateways': gateways,
                 'count': len(gateways),
                 'total_count': response.get('total_count', len(gateways)),
                 'limit': response.get('limit', limit),
+                **next_start_meta(response),
             }
         except ApiException as e:
             logger.error(f"Error listing transit gateways: {e}")
@@ -1407,17 +1399,15 @@ class VPCManager:
 
     async def list_transit_gateway_connections(self, transit_gateway_id: str,
                                                name: Optional[str] = None,
-                                               limit: int = 50,
+                                               limit: Optional[int] = None,
                                                start: Optional[str] = None) -> Dict[str, Any]:
-        """List connections for a Transit Gateway."""
+        """List connections for a Transit Gateway. All pages unless limit/start is given."""
         try:
             client = self._get_tgw_client()
-            response = client.list_transit_gateway_connections(
-                transit_gateway_id=transit_gateway_id,
-                name=name,
-                limit=limit,
-                start=start,
-            ).get_result()
+            params = {k: v for k, v in {'name': name, 'limit': limit, 'start': start}.items() if v is not None}
+            response = fetch_all_pages(
+                lambda **p: client.list_transit_gateway_connections(transit_gateway_id=transit_gateway_id, **p),
+                'connections', params)
             connections = response.get('connections', [])
             return {
                 'transit_gateway_id': transit_gateway_id,
@@ -1425,6 +1415,7 @@ class VPCManager:
                 'count': len(connections),
                 'total_count': response.get('total_count', len(connections)),
                 'limit': response.get('limit', limit),
+                **next_start_meta(response),
             }
         except ApiException as e:
             logger.error(f"Error listing connections for transit gateway {transit_gateway_id}: {e}")
@@ -1457,7 +1448,7 @@ class VPCManager:
                 route['region'] = region
             
             return {
-                **_next_start_meta(response),
+                **next_start_meta(response),
                 'vpn_server_id': vpn_server_id,
                 'routes': routes,
                 'count': len(routes),
@@ -1483,26 +1474,20 @@ class VPCManager:
         APIs that return everything in one response and take no limit/start.
         """
         service = self._get_vpc_client(region)
-        single_page = not paginated or limit is not None or bool(start)
+        call = lambda **params: getattr(service, method)(*args, **params)  # noqa: E731
         params = {k: v for k, v in filters.items() if v is not None}
+
         if paginated:
-            params['limit'] = limit if limit is not None else _ALL_PAGES_LIMIT
+            if limit is not None:
+                params['limit'] = limit
             if start:
                 params['start'] = start
+            response = fetch_all_pages(call, key, params)
+        else:
+            response = call(**params).get_result()
 
-        items: List[Dict[str, Any]] = []
-        while True:
-            response = getattr(service, method)(*args, **params).get_result()
-            items.extend(response.get(key, []))
-            next_start = _start_token(response)
-            if single_page or not next_start:
-                break
-            params['start'] = next_start
-
-        meta = {'total_count': response.get('total_count', len(items))}
-        if single_page and next_start:
-            meta['next_start'] = next_start
-        return items, meta
+        items = response.get(key, [])
+        return items, {'total_count': response.get('total_count', len(items)), **next_start_meta(response)}
 
     async def _list_resources(self, region: str, method: str, key: str, *args,
                               limit: Optional[int] = None, start: Optional[str] = None,
@@ -1617,6 +1602,230 @@ class VPCManager:
     async def get_endpoint_gateway(self, endpoint_gateway_id: str, region: str) -> Dict[str, Any]:
         """Get detailed information about an endpoint gateway"""
         return await self._get_resource(region, 'get_endpoint_gateway', endpoint_gateway_id)
+
+    async def list_ssh_keys(self, region: str, resource_group_id: Optional[str] = None,
+                            limit: Optional[int] = None, start: Optional[str] = None) -> Dict[str, Any]:
+        """List SSH keys in a region"""
+        return await self._list_resources(
+            region, 'list_keys', 'keys', limit=limit, start=start, resource_group_id=resource_group_id)
+
+    async def get_ssh_key(self, key_id: str, region: str) -> Dict[str, Any]:
+        """Get detailed information about an SSH key"""
+        return await self._get_resource(region, 'get_key', key_id)
+
+    async def list_images(self, region: str, visibility: Optional[str] = 'private',
+                          name: Optional[str] = None, status: Optional[str] = None,
+                          resource_group_id: Optional[str] = None,
+                          limit: Optional[int] = None, start: Optional[str] = None) -> Dict[str, Any]:
+        """List images in a region (private images by default; use visibility='public' for stock images)"""
+        return await self._list_resources(
+            region, 'list_images', 'images', limit=limit, start=start, visibility=visibility,
+            name=name, status=status, resource_group_id=resource_group_id)
+
+    async def get_image(self, image_id: str, region: str) -> Dict[str, Any]:
+        """Get detailed information about an image"""
+        return await self._get_resource(region, 'get_image', image_id)
+
+    async def list_placement_groups(self, region: str, limit: Optional[int] = None,
+                                    start: Optional[str] = None) -> Dict[str, Any]:
+        """List placement groups in a region"""
+        return await self._list_resources(
+            region, 'list_placement_groups', 'placement_groups', limit=limit, start=start)
+
+    async def get_placement_group(self, placement_group_id: str, region: str) -> Dict[str, Any]:
+        """Get detailed information about a placement group"""
+        return await self._get_resource(region, 'get_placement_group', placement_group_id)
+
+    async def list_dedicated_host_groups(self, region: str, zone_name: Optional[str] = None,
+                                         name: Optional[str] = None,
+                                         resource_group_id: Optional[str] = None,
+                                         limit: Optional[int] = None,
+                                         start: Optional[str] = None) -> Dict[str, Any]:
+        """List dedicated host groups in a region"""
+        return await self._list_resources(
+            region, 'list_dedicated_host_groups', 'groups', limit=limit, start=start,
+            zone_name=zone_name, name=name, resource_group_id=resource_group_id)
+
+    async def list_dedicated_hosts(self, region: str, dedicated_host_group_id: Optional[str] = None,
+                                   zone_name: Optional[str] = None, name: Optional[str] = None,
+                                   resource_group_id: Optional[str] = None,
+                                   limit: Optional[int] = None, start: Optional[str] = None) -> Dict[str, Any]:
+        """List dedicated hosts in a region"""
+        return await self._list_resources(
+            region, 'list_dedicated_hosts', 'dedicated_hosts', limit=limit, start=start,
+            dedicated_host_group_id=dedicated_host_group_id, zone_name=zone_name, name=name,
+            resource_group_id=resource_group_id)
+
+    async def get_dedicated_host(self, dedicated_host_id: str, region: str) -> Dict[str, Any]:
+        """Get detailed information about a dedicated host"""
+        return await self._get_resource(region, 'get_dedicated_host', dedicated_host_id)
+
+    async def list_bare_metal_servers(self, region: str, vpc_id: Optional[str] = None,
+                                      name: Optional[str] = None, resource_group_id: Optional[str] = None,
+                                      limit: Optional[int] = None, start: Optional[str] = None) -> Dict[str, Any]:
+        """List bare metal servers in a region"""
+        return await self._list_resources(
+            region, 'list_bare_metal_servers', 'bare_metal_servers', limit=limit, start=start,
+            vpc_id=vpc_id, name=name, resource_group_id=resource_group_id)
+
+    async def get_bare_metal_server(self, bare_metal_server_id: str, region: str) -> Dict[str, Any]:
+        """Get detailed information about a bare metal server"""
+        return await self._get_resource(region, 'get_bare_metal_server', bare_metal_server_id)
+
+    async def _dns_call(self, method: str, key: str, *args, limit: Optional[int] = None,
+                        offset: Optional[int] = None, **filters) -> Dict[str, Any]:
+        """Call a DNS Services list API (offset pagination).
+
+        Without `limit` or `offset`, every page is fetched. With either, one page is returned
+        and 'next_offset' is set when more results exist.
+        """
+        try:
+            client = self._get_dns_client()
+            single_page = limit is not None or offset is not None
+            params = {k: v for k, v in filters.items() if v is not None}
+            params['limit'] = limit if limit is not None else DNS_PAGE_LIMIT
+            params['offset'] = offset or 0
+
+            items: List[Dict[str, Any]] = []
+            while True:
+                response = getattr(client, method)(*args, **params).get_result()
+                page = response.get(key, [])
+                items.extend(page)
+                total = response.get('total_count', len(items))
+                next_offset = params['offset'] + len(page)
+                if single_page or not page or next_offset >= total:
+                    break
+                params['offset'] = next_offset
+
+            result = {key: items, 'count': len(items), 'total_count': total}
+            if single_page and page and next_offset < total:
+                result['next_offset'] = next_offset
+            return result
+        except ApiException as e:
+            logger.error(f"Error calling DNS Services {method}: {e}")
+            raise
+
+    async def list_dns_zones(self, instance_id: str, vpc_id: Optional[str] = None,
+                             limit: Optional[int] = None, offset: Optional[int] = None) -> Dict[str, Any]:
+        """List DNS zones in a DNS Services instance (global service, not region-scoped)"""
+        result = await self._dns_call(
+            'list_dnszones', 'dnszones', instance_id, limit=limit, offset=offset, vpc_id=vpc_id)
+        result['instance_id'] = instance_id
+        return result
+
+    async def get_dns_zone(self, instance_id: str, zone_id: str) -> Dict[str, Any]:
+        """Get a DNS zone"""
+        try:
+            return self._get_dns_client().get_dnszone(instance_id, zone_id).get_result()
+        except ApiException as e:
+            logger.error(f"Error getting DNS zone {zone_id}: {e}")
+            raise
+
+    async def list_dns_records(self, instance_id: str, zone_id: str, type: Optional[str] = None,
+                               name: Optional[str] = None, limit: Optional[int] = None,
+                               offset: Optional[int] = None) -> Dict[str, Any]:
+        """List resource records in a DNS zone"""
+        result = await self._dns_call(
+            'list_resource_records', 'resource_records', instance_id, zone_id,
+            limit=limit, offset=offset, type=type, name=name)
+        result['instance_id'] = instance_id
+        result['zone_id'] = zone_id
+        return result
+
+    async def analyze_unused_resources(self, region: str, vpc_id: Optional[str] = None) -> Dict[str, Any]:
+        """Find unused or orphaned resources in a region that add cost or clutter.
+
+        Checks: unattached volumes, unbound floating IPs, stopped instances, subnets with no
+        reserved IPs (nothing is using them), public gateways not attached to any subnet,
+        network ACLs not attached to any subnet and security groups with no targets. Default
+        network ACLs and security groups are ignored. `vpc_id` limits the subnet, instance,
+        gateway, ACL and security group checks; volumes and floating IPs are not tied to a
+        VPC and are always checked region-wide.
+        """
+        vpcs, _ = await self._fetch_list(region, 'list_vpcs', 'vpcs')
+        defaults = set()
+        for vpc in vpcs:
+            defaults.add(vpc.get('default_network_acl', {}).get('id'))
+            defaults.add(vpc.get('default_security_group', {}).get('id'))
+
+        def in_vpc(resource: Dict[str, Any]) -> bool:
+            return not vpc_id or resource.get('vpc', {}).get('id') == vpc_id
+
+        volumes, _ = await self._fetch_list(
+            region, 'list_volumes', 'volumes', attachment_state='unattached')
+        unattached_volumes = [{
+            'id': v['id'], 'name': v.get('name'), 'capacity_gb': v.get('capacity', 0),
+            'profile': v.get('profile', {}).get('name'), 'zone': v.get('zone', {}).get('name'),
+            'created_at': v.get('created_at')
+        } for v in volumes]
+
+        floating_ips, _ = await self._fetch_list(region, 'list_floating_ips', 'floating_ips')
+        unbound_floating_ips = [{
+            'id': f['id'], 'name': f.get('name'), 'address': f.get('address'),
+            'zone': f.get('zone', {}).get('name'), 'created_at': f.get('created_at')
+        } for f in floating_ips if not f.get('target')]
+
+        instances, _ = await self._fetch_list(region, 'list_instances', 'instances', vpc_id=vpc_id)
+        stopped_instances = [{
+            'id': i['id'], 'name': i.get('name'), 'profile': i.get('profile', {}).get('name'),
+            'zone': i.get('zone', {}).get('name'), 'vpc': i.get('vpc', {}).get('name'),
+            'created_at': i.get('created_at')
+        } for i in instances if i.get('status') == 'stopped']
+
+        subnets, _ = await self._fetch_list(region, 'list_subnets', 'subnets', vpc_id=vpc_id)
+        empty_subnets = []
+        for subnet in subnets:
+            _, meta = await self._fetch_list(
+                region, 'list_subnet_reserved_ips', 'reserved_ips', subnet['id'], limit=1)
+            if meta['total_count'] == 0:
+                empty_subnets.append({
+                    'id': subnet['id'], 'name': subnet.get('name'), 'cidr': subnet.get('ipv4_cidr_block'),
+                    'zone': subnet.get('zone', {}).get('name'), 'vpc': subnet.get('vpc', {}).get('name')
+                })
+
+        used_gateway_ids = {s['public_gateway']['id'] for s in subnets if s.get('public_gateway')}
+        gateways, _ = await self._fetch_list(region, 'list_public_gateways', 'public_gateways')
+        unused_public_gateways = [{
+            'id': g['id'], 'name': g.get('name'), 'zone': g.get('zone', {}).get('name'),
+            'vpc': g.get('vpc', {}).get('name'), 'floating_ip': g.get('floating_ip', {}).get('address')
+        } for g in gateways if in_vpc(g) and g['id'] not in used_gateway_ids]
+
+        acls, _ = await self._fetch_list(region, 'list_network_acls', 'network_acls')
+        unused_network_acls = [{
+            'id': a['id'], 'name': a.get('name'), 'vpc': a.get('vpc', {}).get('name')
+        } for a in acls if in_vpc(a) and a['id'] not in defaults and not a.get('subnets')]
+
+        groups, _ = await self._fetch_list(
+            region, 'list_security_groups', 'security_groups', vpc_id=vpc_id)
+        unused_security_groups = [{
+            'id': g['id'], 'name': g.get('name'), 'vpc': g.get('vpc', {}).get('name')
+        } for g in groups if g['id'] not in defaults and not g.get('targets')]
+
+        findings = {
+            'unattached_volumes': unattached_volumes,
+            'unbound_floating_ips': unbound_floating_ips,
+            'stopped_instances': stopped_instances,
+            'empty_subnets': empty_subnets,
+            'unused_public_gateways': unused_public_gateways,
+            'unused_network_acls': unused_network_acls,
+            'unused_security_groups': unused_security_groups,
+        }
+        return {
+            'region': region,
+            'vpc_filter': vpc_id,
+            'summary': {
+                **{name: len(items) for name, items in findings.items()},
+                'unattached_volume_capacity_gb': sum(v['capacity_gb'] for v in unattached_volumes),
+                'total_findings': sum(len(items) for items in findings.values()),
+            },
+            'findings': findings,
+            'notes': [
+                'Unattached volumes, unbound floating IPs and unused public gateways are billed '
+                'while idle; stopped instances still incur boot volume costs.',
+                'Review each finding before deleting: a resource may be intentionally kept '
+                '(for example a volume or gateway reserved for failover).',
+            ],
+        }
 
 
 # Convenience functions for backward compatibility and ease of use

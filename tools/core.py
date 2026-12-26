@@ -264,7 +264,8 @@ async def get_vpc_resources_summary(ctx: ToolContext, arguments: Dict[str, Any])
             "type": "object",
             "properties": {}
         }
-    )
+    ),
+    structured=False,
 )
 async def show_regional_vpc_graph(ctx: ToolContext, arguments: Dict[str, Any]):
     regions_data = await ctx.vpc_manager.get_regional_vpc_counts()
@@ -360,3 +361,32 @@ async def list_instance_network_interfaces(ctx: ToolContext, arguments: Dict[str
 )
 async def list_instance_volume_attachments(ctx: ToolContext, arguments: Dict[str, Any]):
     return await ctx.vpc_manager.list_instance_volume_attachments(arguments['instance_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="analyze_unused_resources",
+        description=(
+            "Find unused or orphaned resources in a region that add cost or clutter: unattached "
+            "volumes, unbound floating IPs, stopped instances, empty subnets, public gateways, "
+            "network ACLs and security groups that nothing uses. Default ACLs and security groups "
+            "are ignored."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                },
+                "vpc_id": {
+                    "type": "string",
+                    "description": "Limit subnet, instance, gateway, ACL and security group checks to this VPC (optional; volumes and floating IPs are always region-wide)"
+                }
+            },
+            "required": ["region"]
+        }
+    )
+)
+async def analyze_unused_resources(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.analyze_unused_resources(arguments['region'], arguments.get('vpc_id'))

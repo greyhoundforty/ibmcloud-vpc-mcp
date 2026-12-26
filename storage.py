@@ -22,6 +22,8 @@ import logging
 import re
 from typing import Dict, Any, Optional
 
+from pagination import fetch_all_pages, next_start_meta
+
 logger = logging.getLogger(__name__)
 
 _REGION_PATTERN = re.compile(r'[a-z]{2}-[a-z0-9]+')
@@ -95,7 +97,7 @@ class StorageManager:
             params = {k: v for k, v in params.items() if v is not None}
             
             logger.debug(f"Calling list_volumes with params: {params}")
-            response = service.list_volumes(**params).get_result()
+            response = fetch_all_pages(service.list_volumes, 'volumes', params)
             logger.debug(f"Got response keys: {list(response.keys())}")
             
             # Extract and enhance volume information
@@ -139,6 +141,7 @@ class StorageManager:
                 volumes.append(volume_info)
             
             return {
+                **next_start_meta(response),
                 'volumes': volumes,
                 'count': len(volumes),
                 'region': region,
@@ -154,12 +157,7 @@ class StorageManager:
         except Exception as e:
             logger.error(f"Error listing volumes in region {region}: {str(e)}")
             logger.debug(f"Exception details: {type(e).__name__}: {e}")
-            return {
-                'error': str(e),
-                'region': region,
-                'volumes': [],
-                'count': 0
-            }
+            raise
     
     async def list_volume_profiles(self, region: str, start: Optional[str] = None, limit: Optional[int] = None) -> Dict[str, Any]:
         """
@@ -182,7 +180,7 @@ class StorageManager:
             if limit:
                 params['limit'] = limit
                 
-            response = service.list_volume_profiles(**params).get_result()
+            response = fetch_all_pages(service.list_volume_profiles, 'profiles', params)
             
             profiles = []
             for profile in response['profiles']:
@@ -203,6 +201,7 @@ class StorageManager:
                 profiles.append(profile_info)
             
             return {
+                **next_start_meta(response),
                 'profiles': profiles,
                 'count': len(profiles),
                 'region': region
@@ -210,12 +209,7 @@ class StorageManager:
             
         except Exception as e:
             logger.error(f"Error listing volume profiles in region {region}: {str(e)}")
-            return {
-                'error': str(e),
-                'region': region,
-                'profiles': [],
-                'count': 0
-            }
+            raise
     
     async def get_volume(self, volume_id: str, region: str) -> Dict[str, Any]:
         """
@@ -278,11 +272,7 @@ class StorageManager:
             
         except Exception as e:
             logger.error(f"Error getting volume {volume_id} in region {region}: {str(e)}")
-            return {
-                'error': str(e),
-                'volume_id': volume_id,
-                'region': region
-            }
+            raise
     
     async def analyze_storage_usage(self, region: str) -> Dict[str, Any]:
         """
@@ -297,12 +287,6 @@ class StorageManager:
         try:
             # Get all volumes in the region
             volumes_data = await self.list_volumes(region)
-            
-            if 'error' in volumes_data:
-                return {
-                    'error': volumes_data['error'],
-                    'region': region
-                }
             
             volumes = volumes_data['volumes']
             
@@ -356,10 +340,7 @@ class StorageManager:
             
         except Exception as e:
             logger.error(f"Error analyzing storage usage in region {region}: {str(e)}")
-            return {
-                'error': str(e),
-                'region': region
-            }
+            raise
     
     async def list_shares(self, region: str, 
                          start: Optional[str] = None,
@@ -400,7 +381,7 @@ class StorageManager:
             params = {k: v for k, v in params.items() if v is not None}
             
             logger.debug(f"Calling list_shares with params: {params}")
-            response = service.list_shares(**params).get_result()
+            response = fetch_all_pages(service.list_shares, 'shares', params)
             logger.debug(f"Got response keys: {list(response.keys())}")
             
             # Extract and enhance share information
@@ -443,6 +424,7 @@ class StorageManager:
                 shares.append(share_info)
             
             return {
+                **next_start_meta(response),
                 'shares': shares,
                 'count': len(shares),
                 'region': region,
@@ -457,12 +439,7 @@ class StorageManager:
         except Exception as e:
             logger.error(f"Error listing shares in region {region}: {str(e)}")
             logger.debug(f"Exception details: {type(e).__name__}: {e}")
-            return {
-                'error': str(e),
-                'region': region,
-                'shares': [],
-                'count': 0
-            }
+            raise
     
     async def get_share(self, share_id: str, region: str) -> Dict[str, Any]:
         """
@@ -521,11 +498,7 @@ class StorageManager:
             
         except Exception as e:
             logger.error(f"Error getting share {share_id} in region {region}: {str(e)}")
-            return {
-                'error': str(e),
-                'share_id': share_id,
-                'region': region
-            }
+            raise
     
     async def list_share_profiles(self, region: str, 
                                  start: Optional[str] = None,
@@ -554,7 +527,7 @@ class StorageManager:
             if sort:
                 params['sort'] = sort
                 
-            response = service.list_share_profiles(**params).get_result()
+            response = fetch_all_pages(service.list_share_profiles, 'profiles', params)
             
             profiles = []
             for profile in response['profiles']:
@@ -575,6 +548,7 @@ class StorageManager:
                 profiles.append(profile_info)
             
             return {
+                **next_start_meta(response),
                 'profiles': profiles,
                 'count': len(profiles),
                 'region': region
@@ -582,12 +556,7 @@ class StorageManager:
             
         except Exception as e:
             logger.error(f"Error listing share profiles in region {region}: {str(e)}")
-            return {
-                'error': str(e),
-                'region': region,
-                'profiles': [],
-                'count': 0
-            }
+            raise
     
     async def list_snapshots(self, region: str, 
                             start: Optional[str] = None,
@@ -628,7 +597,7 @@ class StorageManager:
             params = {k: v for k, v in params.items() if v is not None}
             
             logger.debug(f"Calling list_snapshots with params: {params}")
-            response = service.list_snapshots(**params).get_result()
+            response = fetch_all_pages(service.list_snapshots, 'snapshots', params)
             logger.debug(f"Got response keys: {list(response.keys())}")
             
             # Extract and enhance snapshot information
@@ -685,6 +654,7 @@ class StorageManager:
                 snapshots.append(snapshot_info)
             
             return {
+                **next_start_meta(response),
                 'snapshots': snapshots,
                 'count': len(snapshots),
                 'region': region,
@@ -699,12 +669,7 @@ class StorageManager:
         except Exception as e:
             logger.error(f"Error listing snapshots in region {region}: {str(e)}")
             logger.debug(f"Exception details: {type(e).__name__}: {e}")
-            return {
-                'error': str(e),
-                'region': region,
-                'snapshots': [],
-                'count': 0
-            }
+            raise
     
     async def get_snapshot(self, snapshot_id: str, region: str) -> Dict[str, Any]:
         """
@@ -784,11 +749,7 @@ class StorageManager:
         except Exception as e:
             logger.error(f"Error getting snapshot {snapshot_id} in region {region}: {str(e)}")
             logger.debug(f"Exception details: {type(e).__name__}: {e}")
-            return {
-                'error': str(e),
-                'snapshot_id': snapshot_id,
-                'region': region
-            }
+            raise
     
     async def analyze_snapshot_usage(self, region: str) -> Dict[str, Any]:
         """
@@ -803,12 +764,6 @@ class StorageManager:
         try:
             # Get all snapshots in the region
             snapshots_data = await self.list_snapshots(region)
-            
-            if 'error' in snapshots_data:
-                return {
-                    'error': snapshots_data['error'],
-                    'region': region
-                }
             
             snapshots = snapshots_data['snapshots']
             
@@ -881,10 +836,7 @@ class StorageManager:
         except Exception as e:
             logger.error(f"Error analyzing snapshot usage in region {region}: {str(e)}")
             logger.debug(f"Exception details: {type(e).__name__}: {e}")
-            return {
-                'error': str(e),
-                'region': region
-            }
+            raise
 
 # Helper function to get current datetime in ISO format
 def import_datetime_and_return_now_iso():
