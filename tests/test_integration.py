@@ -13,20 +13,18 @@ from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
 
 
 # Skip integration tests if no API key is provided
-pytestmark = pytest.mark.skipif(
-    not os.getenv('IBM_CLOUD_API_KEY'),
-    reason="IBM_CLOUD_API_KEY environment variable not set"
-)
+API_KEY = os.getenv('IBMCLOUD_API_KEY') or os.getenv('IBM_CLOUD_API_KEY')
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not API_KEY, reason="IBMCLOUD_API_KEY environment variable not set"),
+]
 
 
 @pytest.fixture
 async def vpc_manager():
     """Create a real VPC manager for integration testing"""
-    api_key = os.getenv('IBM_CLOUD_API_KEY')
-    if not api_key:
-        pytest.skip("No IBM Cloud API key provided")
-    
-    return await create_vpc_manager(api_key)
+    return await create_vpc_manager(API_KEY)
 
 
 @pytest.fixture

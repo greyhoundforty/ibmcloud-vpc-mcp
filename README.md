@@ -205,6 +205,16 @@ export IBMCLOUD_API_KEY="your_api_key_here"
 python vpc_mcp_server.py
 ```
 
+### Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest                      # unit tests (mocked, no credentials needed); also run in CI
+pytest -m integration       # integration tests against the real IBM Cloud API (needs IBMCLOUD_API_KEY)
+```
+
+`scripts/mcp_client_smoke.py` is a manual end-to-end check that starts the server and exercises the storage tools.
+
 ## License
 
 MIT

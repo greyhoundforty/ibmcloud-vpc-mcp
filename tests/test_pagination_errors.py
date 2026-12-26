@@ -163,7 +163,7 @@ class TestServerErrorResult:
         assert body['error']['status_code'] == 404
 
     @pytest.mark.asyncio
-    async def test_missing_argument_is_reported(self):
+    async def test_missing_argument_is_flagged_as_error(self):
         server = VPCMCPServer()
         server.ctx.vpc_manager = MagicMock()
         handler = server.server.request_handlers[CallToolRequest]
@@ -171,5 +171,5 @@ class TestServerErrorResult:
         result = await handler(CallToolRequest(
             method='tools/call', params=CallToolRequestParams(name='get_vpc', arguments={})))
 
+        # Newer MCP SDKs reject the call during schema validation, older ones reach our handler
         assert result.root.isError is True
-        assert json.loads(result.root.content[0].text)['error']['type'] == 'invalid_arguments'

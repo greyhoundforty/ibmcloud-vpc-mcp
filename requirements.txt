@@ -13,7 +13,7 @@ ibm-platform-services==0.66.0
 ibm-vpc==0.28.0
 idna==3.22
 markdown-it-py==3.0.0
-mcp==2.2.0
+mcp==1.30.0
 mcp-ui-server==1.0.0
 mdurl==0.1.2
 prettytable==3.16.0
