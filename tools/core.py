@@ -79,6 +79,14 @@ async def get_vpc(ctx: ToolContext, arguments: Dict[str, Any]):
                 "vpc_id": {
                     "type": "string",
                     "description": "Filter by VPC ID (optional)"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of results per page (optional; omit to return all results)"
+                },
+                "start": {
+                    "type": "string",
+                    "description": "Pagination start token from a previous next_start (optional)"
                 }
             },
             "required": ["region"]
@@ -86,7 +94,12 @@ async def get_vpc(ctx: ToolContext, arguments: Dict[str, Any]):
     )
 )
 async def list_subnets(ctx: ToolContext, arguments: Dict[str, Any]):
-    return await ctx.vpc_manager.list_subnets(arguments['region'], arguments.get('vpc_id'))
+    return await ctx.vpc_manager.list_subnets(
+        arguments['region'],
+        arguments.get('vpc_id'),
+        arguments.get('limit'),
+        arguments.get('start')
+    )
 
 
 @register(
@@ -103,6 +116,14 @@ async def list_subnets(ctx: ToolContext, arguments: Dict[str, Any]):
                 "vpc_id": {
                     "type": "string",
                     "description": "Filter by VPC ID (optional)"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of results per page (optional; omit to return all results)"
+                },
+                "start": {
+                    "type": "string",
+                    "description": "Pagination start token from a previous next_start (optional)"
                 }
             },
             "required": ["region"]
@@ -110,7 +131,12 @@ async def list_subnets(ctx: ToolContext, arguments: Dict[str, Any]):
     )
 )
 async def list_instances(ctx: ToolContext, arguments: Dict[str, Any]):
-    return await ctx.vpc_manager.list_instances(arguments['region'], arguments.get('vpc_id'))
+    return await ctx.vpc_manager.list_instances(
+        arguments['region'],
+        arguments.get('vpc_id'),
+        arguments.get('limit'),
+        arguments.get('start')
+    )
 
 
 @register(
@@ -147,6 +173,14 @@ async def list_instance_profiles(ctx: ToolContext, arguments: Dict[str, Any]):
                 "vpc_id": {
                     "type": "string",
                     "description": "Filter by VPC ID (optional)"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of results per page (optional; omit to return all results)"
+                },
+                "start": {
+                    "type": "string",
+                    "description": "Pagination start token from a previous next_start (optional)"
                 }
             },
             "required": ["region"]
@@ -154,7 +188,12 @@ async def list_instance_profiles(ctx: ToolContext, arguments: Dict[str, Any]):
     )
 )
 async def list_public_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
-    return await ctx.vpc_manager.list_public_gateways(arguments['region'], arguments.get('vpc_id'))
+    return await ctx.vpc_manager.list_public_gateways(
+        arguments['region'],
+        arguments.get('vpc_id'),
+        arguments.get('limit'),
+        arguments.get('start')
+    )
 
 
 @register(
@@ -167,6 +206,14 @@ async def list_public_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
                 "region": {
                     "type": "string",
                     "description": "Region name"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of results per page (optional; omit to return all results)"
+                },
+                "start": {
+                    "type": "string",
+                    "description": "Pagination start token from a previous next_start (optional)"
                 }
             },
             "required": ["region"]
@@ -174,7 +221,11 @@ async def list_public_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
     )
 )
 async def list_floating_ips(ctx: ToolContext, arguments: Dict[str, Any]):
-    return await ctx.vpc_manager.list_floating_ips(arguments['region'])
+    return await ctx.vpc_manager.list_floating_ips(
+        arguments['region'],
+        arguments.get('limit'),
+        arguments.get('start')
+    )
 
 
 @register(
@@ -228,3 +279,84 @@ async def show_regional_vpc_graph(ctx: ToolContext, arguments: Dict[str, Any]):
             ),
         )
     ])
+
+
+@register(
+    Tool(
+        name="get_instance",
+        description="Get detailed information about a specific compute instance",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "instance_id": {
+                    "type": "string",
+                    "description": "Instance ID"
+                },
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                }
+            },
+            "required": [
+                "instance_id",
+                "region"
+            ]
+        }
+    )
+)
+async def get_instance(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_instance(arguments['instance_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="list_instance_network_interfaces",
+        description="List network interfaces attached to an instance",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "instance_id": {
+                    "type": "string",
+                    "description": "Instance ID"
+                },
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                }
+            },
+            "required": [
+                "instance_id",
+                "region"
+            ]
+        }
+    )
+)
+async def list_instance_network_interfaces(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_instance_network_interfaces(arguments['instance_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="list_instance_volume_attachments",
+        description="List volume attachments of an instance",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "instance_id": {
+                    "type": "string",
+                    "description": "Instance ID"
+                },
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                }
+            },
+            "required": [
+                "instance_id",
+                "region"
+            ]
+        }
+    )
+)
+async def list_instance_volume_attachments(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_instance_volume_attachments(arguments['instance_id'], arguments['region'])

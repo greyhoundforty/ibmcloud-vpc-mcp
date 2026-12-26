@@ -8,6 +8,7 @@ from . import (  # noqa: F401  (imported for registration side effects)
     backup,
     vpn,
     transit_gateway,
+    load_balancers,
 )
 from .registry import RawContent, ToolContext, call_tool, list_tools
 

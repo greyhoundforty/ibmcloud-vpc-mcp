@@ -24,6 +24,7 @@ from storage import StorageManager
 from vpc_ui import REGIONAL_GRAPH_URI, create_regional_graph_resource
 import tools
 from tools import RawContent, ToolContext
+from tools.errors import ToolExecutionError, format_error
 
 
 # Configure logging
@@ -97,10 +98,8 @@ class VPCMCPServer:
 
             except Exception as e:
                 logger.error(f"Error executing tool {name}: {str(e)}")
-                return [TextContent(
-                    type="text",
-                    text=f"Error: {str(e)}"
-                )]
+                # The MCP SDK turns a raised exception into an isError result carrying this text
+                raise ToolExecutionError(format_error(e)) from e
 
     async def run(self):
         """Run the MCP server"""

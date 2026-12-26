@@ -168,12 +168,11 @@ class TestVPCManager:
     
     @pytest.mark.asyncio
     async def test_list_subnets_with_vpc_filter(self, vpc_manager):
-        """Test listing subnets filtered by VPC"""
+        """Test listing subnets filtered by VPC (filter is applied by the API)"""
         mock_service = Mock()
         mock_response = {
             'subnets': [
                 {'id': 'subnet-1', 'vpc': {'id': 'vpc-1'}, 'available_ipv4_address_count': 250},
-                {'id': 'subnet-2', 'vpc': {'id': 'vpc-2'}, 'available_ipv4_address_count': 100},
                 {'id': 'subnet-3', 'vpc': {'id': 'vpc-1'}, 'available_ipv4_address_count': 200}
             ]
         }
@@ -182,7 +181,8 @@ class TestVPCManager:
         with patch.object(vpc_manager, '_get_vpc_client', return_value=mock_service):
             result = await vpc_manager.list_subnets('us-south', vpc_id='vpc-1')
         
-        assert result['count'] == 2  # Only subnets in vpc-1
+        mock_service.list_subnets.assert_called_once_with(vpc_id='vpc-1', limit=100)
+        assert result['count'] == 2
         assert all(subnet['vpc']['id'] == 'vpc-1' for subnet in result['subnets'])
         assert result['vpc_filter'] == 'vpc-1'
     

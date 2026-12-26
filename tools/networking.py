@@ -1,4 +1,4 @@
-"""Routing tables and virtual network interfaces."""
+"""Routing tables, virtual network interfaces, network ACLs and endpoint gateways."""
 
 from typing import Any, Dict
 
@@ -24,7 +24,7 @@ from .registry import ToolContext, register
                 },
                 "start": {
                     "type": "string",
-                    "description": "Pagination start token (optional)"
+                    "description": "Pagination start token from a previous next_start (optional)"
                 },
                 "limit": {
                     "type": "integer",
@@ -222,3 +222,195 @@ async def list_virtual_network_interface_ips(ctx: ToolContext, arguments: Dict[s
         arguments.get('start'),
         arguments.get('sort')
     )
+
+
+@register(
+    Tool(
+        name="list_network_acls",
+        description="List network ACLs in a region with optional VPC filtering",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                },
+                "vpc_id": {
+                    "type": "string",
+                    "description": "Filter by VPC ID (optional)"
+                },
+                "resource_group_id": {
+                    "type": "string",
+                    "description": "Filter by resource group ID (optional)"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of results per page (optional; omit to return all results)"
+                },
+                "start": {
+                    "type": "string",
+                    "description": "Pagination start token from a previous next_start (optional)"
+                }
+            },
+            "required": [
+                "region"
+            ]
+        }
+    )
+)
+async def list_network_acls(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_network_acls(
+        arguments['region'],
+        arguments.get('vpc_id'),
+        arguments.get('resource_group_id'),
+        arguments.get('limit'),
+        arguments.get('start')
+    )
+
+
+@register(
+    Tool(
+        name="get_network_acl",
+        description="Get detailed information about a network ACL including its rules",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "network_acl_id": {
+                    "type": "string",
+                    "description": "Network ACL ID"
+                },
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                }
+            },
+            "required": [
+                "network_acl_id",
+                "region"
+            ]
+        }
+    )
+)
+async def get_network_acl(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_network_acl(arguments['network_acl_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="list_network_acl_rules",
+        description="List rules of a network ACL, optionally filtered by direction",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "network_acl_id": {
+                    "type": "string",
+                    "description": "Network ACL ID"
+                },
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                },
+                "direction": {
+                    "type": "string",
+                    "description": "Filter by direction: inbound or outbound (optional)"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of results per page (optional; omit to return all results)"
+                },
+                "start": {
+                    "type": "string",
+                    "description": "Pagination start token from a previous next_start (optional)"
+                }
+            },
+            "required": [
+                "network_acl_id",
+                "region"
+            ]
+        }
+    )
+)
+async def list_network_acl_rules(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_network_acl_rules(
+        arguments['network_acl_id'],
+        arguments['region'],
+        arguments.get('direction'),
+        arguments.get('limit'),
+        arguments.get('start')
+    )
+
+
+@register(
+    Tool(
+        name="list_endpoint_gateways",
+        description="List endpoint gateways (virtual private endpoints) in a region with optional filtering",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                },
+                "vpc_id": {
+                    "type": "string",
+                    "description": "Filter by VPC ID (optional)"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Filter by endpoint gateway name (optional)"
+                },
+                "resource_group_id": {
+                    "type": "string",
+                    "description": "Filter by resource group ID (optional)"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of results per page (optional; omit to return all results)"
+                },
+                "start": {
+                    "type": "string",
+                    "description": "Pagination start token from a previous next_start (optional)"
+                }
+            },
+            "required": [
+                "region"
+            ]
+        }
+    )
+)
+async def list_endpoint_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_endpoint_gateways(
+        arguments['region'],
+        arguments.get('vpc_id'),
+        arguments.get('name'),
+        arguments.get('resource_group_id'),
+        arguments.get('limit'),
+        arguments.get('start')
+    )
+
+
+@register(
+    Tool(
+        name="get_endpoint_gateway",
+        description="Get detailed information about an endpoint gateway (virtual private endpoint)",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "endpoint_gateway_id": {
+                    "type": "string",
+                    "description": "Endpoint gateway ID"
+                },
+                "region": {
+                    "type": "string",
+                    "description": "Region name"
+                }
+            },
+            "required": [
+                "endpoint_gateway_id",
+                "region"
+            ]
+        }
+    )
+)
+async def get_endpoint_gateway(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_endpoint_gateway(arguments['endpoint_gateway_id'], arguments['region'])

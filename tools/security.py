@@ -21,6 +21,14 @@ from .registry import ToolContext, register
                 "vpc_id": {
                     "type": "string",
                     "description": "Filter by VPC ID (optional)"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of results per page (optional; omit to return all results)"
+                },
+                "start": {
+                    "type": "string",
+                    "description": "Pagination start token from a previous next_start (optional)"
                 }
             },
             "required": ["region"]
@@ -28,7 +36,12 @@ from .registry import ToolContext, register
     )
 )
 async def list_security_groups(ctx: ToolContext, arguments: Dict[str, Any]):
-    return await ctx.vpc_manager.list_security_groups(arguments['region'], arguments.get('vpc_id'))
+    return await ctx.vpc_manager.list_security_groups(
+        arguments['region'],
+        arguments.get('vpc_id'),
+        arguments.get('limit'),
+        arguments.get('start')
+    )
 
 
 @register(
