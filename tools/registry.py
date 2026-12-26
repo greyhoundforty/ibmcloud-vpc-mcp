@@ -1,5 +1,6 @@
 """Tool registry: tool definitions and handlers are registered with @register."""
 
+import os
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
@@ -32,6 +33,18 @@ _READ_ONLY = ToolAnnotations(
 # Tool results are JSON objects (also returned as structuredContent).
 _OBJECT_OUTPUT = {"type": "object"}
 
+# Tools that change IBM Cloud state (annotated readOnlyHint=False) are only
+# listed and callable when this environment variable is set to a true value.
+WRITE_ENV_VAR = "VPC_MCP_ALLOW_WRITE"
+
+
+def write_enabled() -> bool:
+    return os.environ.get(WRITE_ENV_VAR, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def is_write_tool(tool: Tool) -> bool:
+    return tool.annotations.readOnlyHint is False
+
 
 def register(tool: Tool, structured: bool = True) -> Callable[[Handler], Handler]:
     """Register `handler` as the implementation of `tool`.
@@ -53,11 +66,16 @@ def register(tool: Tool, structured: bool = True) -> Callable[[Handler], Handler
 
 
 def list_tools() -> List[Tool]:
-    return [tool for tool, _ in _TOOLS.values()]
+    allow_write = write_enabled()
+    return [tool for tool, _ in _TOOLS.values() if allow_write or not is_write_tool(tool)]
 
 
 async def call_tool(ctx: ToolContext, name: str, arguments: Optional[Dict[str, Any]]) -> Any:
     entry = _TOOLS.get(name)
     if entry is None:
         raise ValueError(f"Unknown tool: {name}")
+    if is_write_tool(entry[0]) and not write_enabled():
+        raise ValueError(
+            f"Tool '{name}' changes IBM Cloud resources and is disabled. "
+            f"Set {WRITE_ENV_VAR}=true on the server to enable write operations.")
     return await entry[1](ctx, arguments or {})

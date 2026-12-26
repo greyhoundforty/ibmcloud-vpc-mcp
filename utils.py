@@ -1518,6 +1518,26 @@ class VPCManager:
         """Get detailed information about a specific instance"""
         return await self._get_resource(region, 'get_instance', instance_id)
 
+    async def instance_action(self, instance_id: str, region: str, action_type: str,
+                              force: bool = False) -> Dict[str, Any]:
+        """Start, stop or reboot an instance (action_type: 'start', 'stop' or 'reboot')"""
+        try:
+            service = self._get_vpc_client(region)
+            kwargs = {'force': True} if force else {}
+            return service.create_instance_action(instance_id, action_type, **kwargs).get_result()
+        except ApiException as e:
+            logger.error(f"Error running {action_type} on instance {instance_id} in region {region}: {e}")
+            raise
+
+    async def delete_instance(self, instance_id: str, region: str) -> None:
+        """Delete an instance"""
+        try:
+            self._get_vpc_client(region).delete_instance(instance_id)
+        except ApiException as e:
+            logger.error(f"Error deleting instance {instance_id} in region {region}: {e}")
+            raise
+
+
     async def list_instance_network_interfaces(self, instance_id: str, region: str) -> Dict[str, Any]:
         """List network interfaces of an instance"""
         result = await self._list_resources(
