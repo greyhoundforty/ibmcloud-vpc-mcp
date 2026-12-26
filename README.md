@@ -138,11 +138,11 @@ Call `resources/read` with that URI to retrieve freshly-generated HTML without c
 | `IBMCLOUD_API_KEY` | IBM Cloud API key with VPC permissions | ✅ |
 | `LOG_LEVEL` | Logging level (INFO, DEBUG, ERROR) | ❌ |
 | `PYTHONUNBUFFERED` | Unbuffered Python output | ❌ |
-| `VPC_MCP_ALLOW_WRITE` | Set to `true` to enable the write tools (`start_instance`, `stop_instance`, `reboot_instance`, `delete_instance`). Off by default: the server is read-only and does not list them | ❌ |
+| `VPC_MCP_ALLOW_WRITE` | Set to `true` to enable the write tools (`start_instance`, `stop_instance`, `reboot_instance`, `delete_instance`, `attach_tags`, `detach_tags`, `create_floating_ip`, `delete_floating_ip`, `create_security_group_rule`, `delete_security_group_rule`). Off by default: the server is read-only and does not list them | ❌ |
 
 ### Write operations
 
-Write tools are annotated `readOnlyHint: false` (`destructiveHint: true` for stop, reboot and delete). Each one only previews the change (instance name and status) unless you pass `confirm: true`; `dry_run: true` forces a preview even when `confirm` is true.
+Write tools are annotated `readOnlyHint: false` (`destructiveHint: true` for stop, reboot, detach and delete tools). Each one only previews the change unless you pass `confirm: true` (delete previews show the resource that would be removed, and inbound rules open to `0.0.0.0/0` carry a warning); `dry_run: true` forces a preview even when `confirm` is true.
 
 ### IBM Cloud API Key Setup
 

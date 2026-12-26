@@ -12,6 +12,7 @@ import ibm_vpc
 from ibm_cloud_sdk_core import ApiException
 from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
 from ibm_cloud_networking_services import DnsSvcsV1, TransitGatewayApisV1
+from ibm_platform_services import GlobalTaggingV1
 
 from pagination import fetch_all_pages, next_start_meta
 
@@ -31,6 +32,7 @@ class VPCManager:
         self.regions = []
         self._tgw_client: Optional[TransitGatewayApisV1] = None
         self._dns_client: Optional[DnsSvcsV1] = None
+        self._tagging_client: Optional[GlobalTaggingV1] = None
 
 
     def _get_tgw_client(self) -> TransitGatewayApisV1:
@@ -47,6 +49,12 @@ class VPCManager:
         if self._dns_client is None:
             self._dns_client = DnsSvcsV1(authenticator=self.authenticator)
         return self._dns_client
+
+    def _get_tagging_client(self) -> GlobalTaggingV1:
+        """Get or create the (global) Global Tagging client."""
+        if self._tagging_client is None:
+            self._tagging_client = GlobalTaggingV1(authenticator=self.authenticator)
+        return self._tagging_client
 
     def _get_vpc_client(self, region: str) -> ibm_vpc.VpcV1:
         """Get or create VPC client for a specific region"""
@@ -1537,6 +1545,73 @@ class VPCManager:
             logger.error(f"Error deleting instance {instance_id} in region {region}: {e}")
             raise
 
+
+    async def _change_tags(self, method: str, resource_crn: str, tags: List[str]) -> Dict[str, Any]:
+        """Attach or detach user tags (method: 'attach_tag' or 'detach_tag') on one resource"""
+        try:
+            response = getattr(self._get_tagging_client(), method)(
+                [{'resource_id': resource_crn}], tag_names=tags, tag_type='user').get_result()
+        except ApiException as e:
+            logger.error(f"Error calling {method} on {resource_crn}: {e}")
+            raise
+        failed = [r for r in response.get('results', []) if r.get('is_error')]
+        if failed:
+            raise RuntimeError(f"{method} failed for {resource_crn}: {failed}")
+        return response
+
+    async def attach_tags(self, resource_crn: str, tags: List[str]) -> Dict[str, Any]:
+        """Attach user tags to a resource"""
+        return await self._change_tags('attach_tag', resource_crn, tags)
+
+    async def detach_tags(self, resource_crn: str, tags: List[str]) -> Dict[str, Any]:
+        """Detach user tags from a resource"""
+        return await self._change_tags('detach_tag', resource_crn, tags)
+
+    async def get_floating_ip(self, floating_ip_id: str, region: str) -> Dict[str, Any]:
+        """Get a floating IP"""
+        return await self._get_resource(region, 'get_floating_ip', floating_ip_id)
+
+    async def create_floating_ip(self, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Reserve a floating IP from a prototype ({'zone': {'name': ...}} or {'target': {'id': ...}}, plus optional name)"""
+        try:
+            response = self._get_vpc_client(region).create_floating_ip(prototype).get_result()
+        except ApiException as e:
+            logger.error(f"Error creating floating IP in region {region}: {e}")
+            raise
+        response['region'] = region
+        return response
+
+    async def delete_floating_ip(self, floating_ip_id: str, region: str) -> None:
+        """Release a floating IP"""
+        try:
+            self._get_vpc_client(region).delete_floating_ip(floating_ip_id)
+        except ApiException as e:
+            logger.error(f"Error deleting floating IP {floating_ip_id} in region {region}: {e}")
+            raise
+
+    async def get_security_group_rule(self, security_group_id: str, rule_id: str, region: str) -> Dict[str, Any]:
+        """Get a security group rule"""
+        return await self._get_resource(region, 'get_security_group_rule', security_group_id, rule_id)
+
+    async def create_security_group_rule(self, security_group_id: str, region: str,
+                                         prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Add a rule to a security group from a rule prototype"""
+        try:
+            response = self._get_vpc_client(region).create_security_group_rule(
+                security_group_id, prototype).get_result()
+        except ApiException as e:
+            logger.error(f"Error creating rule in security group {security_group_id}, region {region}: {e}")
+            raise
+        response['region'] = region
+        return response
+
+    async def delete_security_group_rule(self, security_group_id: str, rule_id: str, region: str) -> None:
+        """Delete a security group rule"""
+        try:
+            self._get_vpc_client(region).delete_security_group_rule(security_group_id, rule_id)
+        except ApiException as e:
+            logger.error(f"Error deleting rule {rule_id} of security group {security_group_id}, region {region}: {e}")
+            raise
 
     async def list_instance_network_interfaces(self, instance_id: str, region: str) -> Dict[str, Any]:
         """List network interfaces of an instance"""
