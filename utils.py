@@ -6,7 +6,7 @@ Provides VPC resource management functionality for IBM Cloud
 import logging
 import re
 from typing import Dict, List, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 
 import ibm_vpc
 from ibm_cloud_sdk_core import ApiException
@@ -1919,6 +1919,210 @@ class VPCManager:
                 'while idle; stopped instances still incur boot volume costs.',
                 'Review each finding before deleting: a resource may be intentionally kept '
                 '(for example a volume or gateway reserved for failover).',
+            ],
+        }
+
+
+    # ------------------------------------------------------------------
+    # Backup policy, file share and snapshot details
+    # ------------------------------------------------------------------
+
+    async def get_backup_policy(self, backup_policy_id: str, region: str) -> Dict[str, Any]:
+        """Get a backup policy"""
+        return await self._get_resource(region, 'get_backup_policy', backup_policy_id)
+
+    async def get_backup_policy_plan(self, backup_policy_id: str, plan_id: str, region: str) -> Dict[str, Any]:
+        """Get a plan of a backup policy"""
+        return await self._get_resource(region, 'get_backup_policy_plan', backup_policy_id, plan_id)
+
+    async def get_backup_policy_job(self, backup_policy_id: str, job_id: str, region: str) -> Dict[str, Any]:
+        """Get a job of a backup policy"""
+        return await self._get_resource(region, 'get_backup_policy_job', backup_policy_id, job_id)
+
+    async def list_share_mount_targets(self, share_id: str, region: str, name: Optional[str] = None,
+                                       limit: Optional[int] = None, start: Optional[str] = None) -> Dict[str, Any]:
+        """List mount targets of a file share"""
+        result = await self._list_resources(
+            region, 'list_share_mount_targets', 'mount_targets', share_id,
+            limit=limit, start=start, name=name)
+        result['share_id'] = share_id
+        return result
+
+    async def get_share_mount_target(self, share_id: str, mount_target_id: str, region: str) -> Dict[str, Any]:
+        """Get a mount target of a file share"""
+        return await self._get_resource(region, 'get_share_mount_target', share_id, mount_target_id)
+
+    async def list_share_snapshots(self, share_id: str, region: str, backup_policy_plan_id: Optional[str] = None,
+                                   name: Optional[str] = None, limit: Optional[int] = None,
+                                   start: Optional[str] = None) -> Dict[str, Any]:
+        """List snapshots of a file share"""
+        result = await self._list_resources(
+            region, 'list_share_snapshots', 'snapshots', share_id, limit=limit, start=start,
+            backup_policy_plan_id=backup_policy_plan_id, name=name)
+        result['share_id'] = share_id
+        return result
+
+    async def get_share_snapshot(self, share_id: str, snapshot_id: str, region: str) -> Dict[str, Any]:
+        """Get a snapshot of a file share"""
+        return await self._get_resource(region, 'get_share_snapshot', share_id, snapshot_id)
+
+    async def get_share_source(self, share_id: str, region: str) -> Dict[str, Any]:
+        """Get the source share of a replica file share"""
+        return await self._get_resource(region, 'get_share_source', share_id)
+
+    async def list_share_accessor_bindings(self, share_id: str, region: str,
+                                           limit: Optional[int] = None, start: Optional[str] = None) -> Dict[str, Any]:
+        """List the accessor bindings of a file share (shares that access it across accounts)"""
+        result = await self._list_resources(
+            region, 'list_share_accessor_bindings', 'accessor_bindings', share_id, limit=limit, start=start)
+        result['share_id'] = share_id
+        return result
+
+    async def get_share_profile(self, name: str, region: str) -> Dict[str, Any]:
+        """Get a file share profile"""
+        return await self._get_resource(region, 'get_share_profile', name)
+
+    async def get_volume_profile(self, name: str, region: str) -> Dict[str, Any]:
+        """Get a block volume profile"""
+        return await self._get_resource(region, 'get_volume_profile', name)
+
+    async def list_snapshot_clones(self, snapshot_id: str, region: str) -> Dict[str, Any]:
+        """List the zones a snapshot has been cloned to"""
+        result = await self._list_resources(region, 'list_snapshot_clones', 'clones', snapshot_id, paginated=False)
+        result['snapshot_id'] = snapshot_id
+        return result
+
+    async def get_snapshot_clone(self, snapshot_id: str, zone_name: str, region: str) -> Dict[str, Any]:
+        """Get the clone of a snapshot in a zone"""
+        return await self._get_resource(region, 'get_snapshot_clone', snapshot_id, zone_name)
+
+    async def list_snapshot_consistency_groups(
+            self, region: str, resource_group_id: Optional[str] = None, name: Optional[str] = None,
+            backup_policy_plan_id: Optional[str] = None, limit: Optional[int] = None,
+            start: Optional[str] = None) -> Dict[str, Any]:
+        """List snapshot consistency groups (snapshots taken together across the volumes of an instance)"""
+        return await self._list_resources(
+            region, 'list_snapshot_consistency_groups', 'snapshot_consistency_groups', limit=limit, start=start,
+            resource_group_id=resource_group_id, name=name, backup_policy_plan_id=backup_policy_plan_id)
+
+    async def get_snapshot_consistency_group(self, consistency_group_id: str, region: str) -> Dict[str, Any]:
+        """Get a snapshot consistency group"""
+        return await self._get_resource(region, 'get_snapshot_consistency_group', consistency_group_id)
+
+    # ------------------------------------------------------------------
+    # Backup coverage and orphaned snapshot analysis
+    # ------------------------------------------------------------------
+
+    async def analyze_backup_coverage(self, region: str) -> Dict[str, Any]:
+        """Find volumes and file shares that no backup policy applies to.
+
+        A backup policy applies to resources of its `match_resource_type` that carry at least one
+        of its `match_user_tags` (tags compared case-insensitively). Policies that match
+        instances cannot be evaluated: the VPC API does not expose user tags on instances.
+        """
+        policies, _ = await self._fetch_list(region, 'list_backup_policies', 'backup_policies')
+        report: Dict[str, Any] = {'region': region, 'backup_policy_count': len(policies)}
+
+        for resource_type, method, key in (('volume', 'list_volumes', 'volumes'), ('share', 'list_shares', 'shares')):
+            by_tag: Dict[str, List[str]] = {}
+            for policy in policies:
+                if policy.get('match_resource_type') == resource_type:
+                    for tag in policy.get('match_user_tags', []):
+                        by_tag.setdefault(tag.lower(), []).append(policy.get('name') or policy['id'])
+
+            resources, _ = await self._fetch_list(region, method, key)
+            covered, uncovered = [], []
+            for resource in resources:
+                tags = {t.lower() for t in resource.get('user_tags', [])}
+                policy_names = sorted({name for tag in tags for name in by_tag.get(tag, [])})
+                entry = {
+                    'id': resource['id'], 'name': resource.get('name'),
+                    'zone': resource.get('zone', {}).get('name'), 'user_tags': resource.get('user_tags', []),
+                }
+                if resource_type == 'volume':
+                    entry['capacity_gb'] = resource.get('capacity', 0)
+                    entry['attachment_state'] = resource.get('attachment_state')
+                else:
+                    entry['size_gb'] = resource.get('size', 0)
+                if policy_names:
+                    covered.append({**entry, 'backup_policies': policy_names})
+                else:
+                    uncovered.append(entry)
+            report[key] = {
+                'total': len(resources),
+                'covered': len(covered),
+                'uncovered': len(uncovered),
+                'policies': sorted({n for names in by_tag.values() for n in names}),
+                'uncovered_resources': uncovered,
+            }
+
+        instance_policies = [p.get('name') or p['id'] for p in policies if p.get('match_resource_type') == 'instance']
+        report['instance_policies_not_evaluated'] = instance_policies
+        report['notes'] = [
+            'A resource is covered when it has at least one user tag listed in a matching policy.',
+            'Coverage is based on tags, not on whether a backup actually succeeded: check '
+            'list_backup_policy_jobs for failed jobs.',
+        ]
+        if instance_policies:
+            report['notes'].append(
+                'Instance-type policies are listed but not evaluated: the VPC API does not expose '
+                'user tags on instances.')
+        return report
+
+    async def analyze_orphaned_snapshots(self, region: str, min_age_days: int = 90) -> Dict[str, Any]:
+        """Find manual snapshots that are probably leftovers.
+
+        Snapshots created by backup policy plans are excluded because their retention is managed
+        by the plan. Of the remaining (manual) snapshots, `orphaned` ones have a deleted source
+        volume and `old` ones (source volume still exists) are older than `min_age_days`.
+        Sizes are the snapshot's logical size in GB; snapshots are incremental, so the
+        billed amount is usually lower.
+        """
+        policies, _ = await self._fetch_list(region, 'list_backup_policies', 'backup_policies')
+        backup_snapshot_ids = set()
+        for policy in policies:
+            for plan in policy.get('plans', []):
+                snapshots, _ = await self._fetch_list(
+                    region, 'list_snapshots', 'snapshots', backup_policy_plan_id=plan['id'])
+                backup_snapshot_ids.update(s['id'] for s in snapshots)
+
+        snapshots, _ = await self._fetch_list(region, 'list_snapshots', 'snapshots')
+        now = datetime.now(timezone.utc)
+        orphaned, old = [], []
+        for snapshot in snapshots:
+            if snapshot['id'] in backup_snapshot_ids:
+                continue
+            created = datetime.fromisoformat(snapshot['created_at'].replace('Z', '+00:00'))
+            age_days = (now - created).days
+            source = snapshot.get('source_volume') or {}
+            entry = {
+                'id': snapshot['id'], 'name': snapshot.get('name'), 'size_gb': snapshot.get('size', 0),
+                'created_at': snapshot['created_at'], 'age_days': age_days,
+                'source_volume': source.get('name'), 'user_tags': snapshot.get('user_tags', []),
+            }
+            if source.get('deleted'):
+                orphaned.append(entry)
+            elif age_days >= min_age_days:
+                old.append(entry)
+
+        return {
+            'region': region,
+            'min_age_days': min_age_days,
+            'summary': {
+                'total_snapshots': len(snapshots),
+                'backup_policy_snapshots_excluded': len(backup_snapshot_ids),
+                'orphaned': len(orphaned),
+                'orphaned_size_gb': sum(e['size_gb'] for e in orphaned),
+                'old': len(old),
+                'old_size_gb': sum(e['size_gb'] for e in old),
+            },
+            'orphaned_snapshots': orphaned,
+            'old_snapshots': old,
+            'notes': [
+                'Orphaned snapshots are manual snapshots whose source volume has been deleted; they '
+                'may be the only remaining copy of that data.',
+                'Review each snapshot before deleting: it may be kept on purpose (for example a '
+                'golden image or restore point).',
             ],
         }
 

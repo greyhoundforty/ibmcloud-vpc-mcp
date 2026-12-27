@@ -11,6 +11,7 @@ from . import (  # noqa: F401  (imported for registration side effects)
     load_balancers,
     compute,
     dns,
+    storage_detail,
     write_ops,
 )
 from .registry import RawContent, ToolContext, call_tool, list_tools, validate_arguments
