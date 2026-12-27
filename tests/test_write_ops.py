@@ -15,9 +15,11 @@ from utils import VPCManager
 INSTANCE_TOOLS = ['start_instance', 'stop_instance', 'reboot_instance', 'delete_instance']
 WRITE_TOOLS = INSTANCE_TOOLS + [
     'attach_tags', 'detach_tags', 'create_floating_ip', 'delete_floating_ip',
-    'create_security_group_rule', 'delete_security_group_rule']
+    'create_security_group_rule', 'delete_security_group_rule',
+    'create_snapshot', 'update_snapshot', 'delete_snapshot', 'create_snapshot_clone',
+    'delete_snapshot_clone', 'create_volume_from_snapshot']
 DESTRUCTIVE = ['stop_instance', 'reboot_instance', 'delete_instance', 'detach_tags',
-               'delete_floating_ip', 'delete_security_group_rule']
+               'delete_floating_ip', 'delete_security_group_rule', 'delete_snapshot', 'delete_snapshot_clone']
 ARGS = {'instance_id': 'i-1', 'region': 'us-south'}
 
 
@@ -256,6 +258,121 @@ class TestSecurityGroupRules:
         ctx.vpc_manager.delete_security_group_rule.assert_awaited_once_with('sg-1', 'r-1', 'us-south')
 
 
+SNAP = {'name': 'snap-1', 'size': 40, 'minimum_capacity': 100, 'created_at': '2026-01-01T00:00:00Z',
+        'encryption': 'provider_managed', 'source_volume': {'id': 'v', 'name': 'vol-a'},
+        'clones': [{'zone': {'name': 'us-south-2'}}]}
+
+
+class TestSnapshots:
+    async def test_create_previews_volume_then_creates(self, write_on, ctx):
+        ctx.vpc_manager.get_volume.return_value = {'name': 'vol-a', 'capacity': 100, 'attachment_state': 'attached'}
+        args = {'volume_id': 'v-1', 'region': 'us-south', 'name': 's', 'user_tags': ['backup:daily'],
+                'clone_zones': ['us-south-2'], 'resource_group_id': 'rg'}
+        expected = {'source_volume': {'id': 'v-1'}, 'name': 's', 'user_tags': ['backup:daily'],
+                    'clones': [{'zone': {'name': 'us-south-2'}}], 'resource_group': {'id': 'rg'}}
+
+        preview = await tools.call_tool(ctx, 'create_snapshot', args)
+        assert preview['executed'] is False and preview['snapshot'] == expected
+        assert preview['volume_name'] == 'vol-a' and preview['volume_capacity_gb'] == 100
+        ctx.vpc_manager.create_snapshot.assert_not_called()
+
+        await tools.call_tool(ctx, 'create_snapshot', {**args, 'confirm': True})
+        ctx.vpc_manager.create_snapshot.assert_awaited_once_with('us-south', expected)
+
+    async def test_create_with_only_required_arguments(self, write_on, ctx):
+        await tools.call_tool(ctx, 'create_snapshot', {'volume_id': 'v-1', 'region': 'us-south', 'confirm': True})
+
+        ctx.vpc_manager.create_snapshot.assert_awaited_once_with('us-south', {'source_volume': {'id': 'v-1'}})
+
+    async def test_update_shows_before_and_after(self, write_on, ctx):
+        ctx.vpc_manager.get_snapshot.return_value = {'name': 'old', 'user_tags': ['a']}
+        args = {'snapshot_id': 'sn', 'region': 'us-south', 'user_tags': []}
+
+        preview = await tools.call_tool(ctx, 'update_snapshot', args)
+        assert preview['current'] == {'user_tags': ['a']} and preview['new'] == {'user_tags': []}
+        ctx.vpc_manager.update_snapshot.assert_not_called()
+
+        await tools.call_tool(ctx, 'update_snapshot', {**args, 'name': 'new', 'confirm': True})
+        ctx.vpc_manager.update_snapshot.assert_awaited_once_with(
+            'sn', 'us-south', {'name': 'new', 'user_tags': []})
+
+    async def test_update_needs_something_to_change(self, write_on, ctx):
+        with pytest.raises(ValueError, match='name and/or user_tags'):
+            await tools.call_tool(ctx, 'update_snapshot', {'snapshot_id': 'sn', 'region': 'us-south', 'confirm': True})
+        ctx.vpc_manager.update_snapshot.assert_not_called()
+
+    async def test_delete_previews_details_then_deletes(self, write_on, ctx):
+        ctx.vpc_manager.get_snapshot.return_value = SNAP
+        args = {'snapshot_id': 'sn', 'region': 'us-south'}
+
+        preview = await tools.call_tool(ctx, 'delete_snapshot', args)
+        assert preview['executed'] is False and preview['name'] == 'snap-1'
+        assert preview['clone_zones'] == ['us-south-2'] and 'warning' not in preview
+        ctx.vpc_manager.delete_snapshot.assert_not_called()
+
+        await tools.call_tool(ctx, 'delete_snapshot', {**args, 'confirm': True})
+        ctx.vpc_manager.delete_snapshot.assert_awaited_once_with('sn', 'us-south')
+
+    async def test_delete_warns_when_source_volume_is_gone(self, write_on, ctx):
+        ctx.vpc_manager.get_snapshot.return_value = {
+            **SNAP, 'source_volume': {'id': 'v', 'name': 'gone', 'deleted': {'more_info': 'x'}}}
+
+        preview = await tools.call_tool(ctx, 'delete_snapshot', {'snapshot_id': 'sn', 'region': 'us-south'})
+
+        assert 'only remaining copy' in preview['warning']
+
+    @pytest.mark.parametrize('name,method', [
+        ('create_snapshot_clone', 'create_snapshot_clone'), ('delete_snapshot_clone', 'delete_snapshot_clone')])
+    async def test_clone_tools_preview_then_run(self, write_on, ctx, name, method):
+        ctx.vpc_manager.get_snapshot.return_value = SNAP
+        args = {'snapshot_id': 'sn', 'zone_name': 'us-south-3', 'region': 'us-south'}
+
+        preview = await tools.call_tool(ctx, name, args)
+        assert preview['executed'] is False and preview['existing_clone_zones'] == ['us-south-2']
+        getattr(ctx.vpc_manager, method).assert_not_called()
+
+        await tools.call_tool(ctx, name, {**args, 'confirm': True})
+        getattr(ctx.vpc_manager, method).assert_awaited_once_with('sn', 'us-south-3', 'us-south')
+
+    async def test_restore_builds_volume_prototype(self, write_on, ctx):
+        ctx.vpc_manager.get_snapshot.return_value = SNAP
+        args = {'snapshot_id': 'sn', 'region': 'us-south', 'zone': 'us-south-1', 'name': 'restored',
+                'capacity': 200, 'user_tags': ['env:dr'], 'resource_group_id': 'rg',
+                'encryption_key_crn': 'crn:key'}
+        expected = {'profile': {'name': 'general-purpose'}, 'zone': {'name': 'us-south-1'},
+                    'source_snapshot': {'id': 'sn'}, 'capacity': 200, 'name': 'restored',
+                    'user_tags': ['env:dr'], 'resource_group': {'id': 'rg'}, 'encryption_key': {'crn': 'crn:key'}}
+
+        preview = await tools.call_tool(ctx, 'create_volume_from_snapshot', args)
+        assert preview['executed'] is False and preview['volume'] == expected
+        assert preview['snapshot_minimum_capacity_gb'] == 100
+        ctx.vpc_manager.create_volume.assert_not_called()
+
+        await tools.call_tool(ctx, 'create_volume_from_snapshot', {**args, 'confirm': True})
+        ctx.vpc_manager.create_volume.assert_awaited_once_with('us-south', expected)
+
+    async def test_restore_defaults_and_custom_profile(self, write_on, ctx):
+        ctx.vpc_manager.get_snapshot.return_value = SNAP
+        base = {'snapshot_id': 'sn', 'region': 'us-south', 'zone': 'z', 'confirm': True}
+
+        await tools.call_tool(ctx, 'create_volume_from_snapshot', base)
+        await tools.call_tool(ctx, 'create_volume_from_snapshot', {**base, 'profile': 'sdp'})
+
+        calls = ctx.vpc_manager.create_volume.await_args_list
+        assert calls[0].args[1] == {'profile': {'name': 'general-purpose'}, 'zone': {'name': 'z'},
+                                    'source_snapshot': {'id': 'sn'}}
+        assert calls[1].args[1]['profile'] == {'name': 'sdp'}
+
+    async def test_restore_rejects_capacity_below_minimum(self, write_on, ctx):
+        ctx.vpc_manager.get_snapshot.return_value = SNAP
+
+        with pytest.raises(ValueError, match='minimum capacity'):
+            await tools.call_tool(ctx, 'create_volume_from_snapshot', {
+                'snapshot_id': 'sn', 'region': 'us-south', 'zone': 'z', 'capacity': 50, 'confirm': True})
+
+        ctx.vpc_manager.create_volume.assert_not_called()
+
+
 class TestManagerMethods:
     async def test_instance_action_sends_force_only_when_set(self, vpc_manager):
         service = MagicMock()
@@ -305,3 +422,33 @@ class TestManagerMethods:
         with patch.object(vpc_manager, '_get_tagging_client', return_value=client):
             with pytest.raises(RuntimeError, match='detach_tag failed'):
                 await vpc_manager.detach_tags('crn:x', ['a'])
+
+    async def test_snapshot_and_volume_writes_call_sdk(self, vpc_manager):
+        service = MagicMock()
+        for method in ('create_snapshot', 'create_volume', 'update_snapshot', 'create_snapshot_clone'):
+            getattr(service, method).return_value.get_result.return_value = {'id': method}
+        with patch.object(vpc_manager, '_get_vpc_client', return_value=service):
+            snap = await vpc_manager.create_snapshot('us-south', {'source_volume': {'id': 'v'}})
+            vol = await vpc_manager.create_volume('us-south', {'profile': {'name': 'p'}})
+            upd = await vpc_manager.update_snapshot('sn', 'us-south', {'name': 'n'})
+            clone = await vpc_manager.create_snapshot_clone('sn', 'z', 'us-south')
+            await vpc_manager.delete_snapshot('sn', 'us-south')
+            await vpc_manager.delete_snapshot_clone('sn', 'z', 'us-south')
+
+        assert [r['id'] for r in (snap, vol, upd, clone)] == [
+            'create_snapshot', 'create_volume', 'update_snapshot', 'create_snapshot_clone']
+        assert snap['region'] == 'us-south'
+        service.create_snapshot.assert_called_once_with({'source_volume': {'id': 'v'}})
+        service.create_volume.assert_called_once_with({'profile': {'name': 'p'}})
+        service.update_snapshot.assert_called_once_with('sn', {'name': 'n'})
+        service.create_snapshot_clone.assert_called_once_with('sn', 'z')
+        service.delete_snapshot.assert_called_once_with('sn')
+        service.delete_snapshot_clone.assert_called_once_with('sn', 'z')
+
+    async def test_raw_get_volume_and_snapshot(self, vpc_manager):
+        service = MagicMock()
+        service.get_volume.return_value.get_result.return_value = {'id': 'v'}
+        service.get_snapshot.return_value.get_result.return_value = {'id': 'sn'}
+        with patch.object(vpc_manager, '_get_vpc_client', return_value=service):
+            assert await vpc_manager.get_volume('v', 'us-south') == {'id': 'v', 'region': 'us-south'}
+            assert await vpc_manager.get_snapshot('sn', 'us-south') == {'id': 'sn', 'region': 'us-south'}

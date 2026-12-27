@@ -1613,6 +1613,68 @@ class VPCManager:
             logger.error(f"Error deleting rule {rule_id} of security group {security_group_id}, region {region}: {e}")
             raise
 
+    async def get_volume(self, volume_id: str, region: str) -> Dict[str, Any]:
+        """Get a block volume (raw API response)"""
+        return await self._get_resource(region, 'get_volume', volume_id)
+
+    async def get_snapshot(self, snapshot_id: str, region: str) -> Dict[str, Any]:
+        """Get a snapshot (raw API response)"""
+        return await self._get_resource(region, 'get_snapshot', snapshot_id)
+
+    async def _create_resource(self, region: str, method: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Call a VPC create API with a prototype dict and return the new resource with its region"""
+        try:
+            response = getattr(self._get_vpc_client(region), method)(prototype).get_result()
+        except ApiException as e:
+            logger.error(f"Error calling {method} in region {region}: {e}")
+            raise
+        response['region'] = region
+        return response
+
+    async def create_snapshot(self, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a snapshot from a prototype ({'source_volume': {'id': ...}, ...})"""
+        return await self._create_resource(region, 'create_snapshot', prototype)
+
+    async def create_volume(self, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a volume from a prototype (for example one with a 'source_snapshot')"""
+        return await self._create_resource(region, 'create_volume', prototype)
+
+    async def update_snapshot(self, snapshot_id: str, region: str, patch: Dict[str, Any]) -> Dict[str, Any]:
+        """Update a snapshot's name and/or user tags"""
+        try:
+            response = self._get_vpc_client(region).update_snapshot(snapshot_id, patch).get_result()
+        except ApiException as e:
+            logger.error(f"Error updating snapshot {snapshot_id} in region {region}: {e}")
+            raise
+        response['region'] = region
+        return response
+
+    async def delete_snapshot(self, snapshot_id: str, region: str) -> None:
+        """Delete a snapshot"""
+        try:
+            self._get_vpc_client(region).delete_snapshot(snapshot_id)
+        except ApiException as e:
+            logger.error(f"Error deleting snapshot {snapshot_id} in region {region}: {e}")
+            raise
+
+    async def create_snapshot_clone(self, snapshot_id: str, zone_name: str, region: str) -> Dict[str, Any]:
+        """Clone a snapshot into a zone"""
+        try:
+            response = self._get_vpc_client(region).create_snapshot_clone(snapshot_id, zone_name).get_result()
+        except ApiException as e:
+            logger.error(f"Error cloning snapshot {snapshot_id} to {zone_name} in region {region}: {e}")
+            raise
+        response['region'] = region
+        return response
+
+    async def delete_snapshot_clone(self, snapshot_id: str, zone_name: str, region: str) -> None:
+        """Delete the clone of a snapshot in a zone"""
+        try:
+            self._get_vpc_client(region).delete_snapshot_clone(snapshot_id, zone_name)
+        except ApiException as e:
+            logger.error(f"Error deleting clone of snapshot {snapshot_id} in {zone_name}, region {region}: {e}")
+            raise
+
     async def list_instance_network_interfaces(self, instance_id: str, region: str) -> Dict[str, Any]:
         """List network interfaces of an instance"""
         result = await self._list_resources(
