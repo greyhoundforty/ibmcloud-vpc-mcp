@@ -520,3 +520,85 @@ async def list_vpc_address_prefixes(ctx: ToolContext, arguments: Dict[str, Any])
 async def get_vpc_address_prefix(ctx: ToolContext, arguments: Dict[str, Any]):
     return await ctx.vpc_manager.get_vpc_address_prefix(
         arguments['vpc_id'], arguments['address_prefix_id'], arguments['region'])
+
+
+_SUBNET_ID = {"subnet_id": {"type": "string", "description": "Subnet ID"}}
+_INSTANCE_NIC = {
+    "instance_id": {"type": "string", "description": "Instance ID"},
+    "network_interface_id": {"type": "string", "description": "Instance network interface ID"},
+}
+
+
+@register(
+    Tool(
+        name="list_subnet_reserved_ips",
+        description=(
+            "List the reserved IPs of a subnet: addresses held for instances, endpoint gateways, load "
+            "balancers and so on. Filter by target to see which addresses a resource holds."
+        ),
+        input_schema=_reference_schema(
+            {**_SUBNET_ID,
+             "target_id": {"type": "string", "description": "Only IPs bound to this target ID (optional)"},
+             "target_name": {"type": "string", "description": "Only IPs bound to a target with this name (optional)"},
+             "target_resource_type": {
+                 "type": "string", "description": "Only IPs bound to this kind of target, e.g. endpoint_gateway (optional)"}},
+            ["subnet_id"], paged=True),
+    )
+)
+async def list_subnet_reserved_ips(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_subnet_reserved_ips(
+        arguments['subnet_id'], arguments['region'], arguments.get('target_id'), arguments.get('target_name'),
+        arguments.get('target_resource_type'), arguments.get('limit'), arguments.get('start'))
+
+
+@register(
+    Tool(
+        name="get_subnet_reserved_ip",
+        description="Get one reserved IP of a subnet",
+        input_schema=_reference_schema(
+            {**_SUBNET_ID, "reserved_ip_id": {"type": "string", "description": "Reserved IP ID"}},
+            ["subnet_id", "reserved_ip_id"]),
+    )
+)
+async def get_subnet_reserved_ip(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_subnet_reserved_ip(
+        arguments['subnet_id'], arguments['reserved_ip_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="list_instance_network_interface_ips",
+        description="List the reserved IPs of an instance network interface",
+        input_schema=_reference_schema(_INSTANCE_NIC, ["instance_id", "network_interface_id"], paged=True),
+    )
+)
+async def list_instance_network_interface_ips(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_instance_network_interface_ips(
+        arguments['instance_id'], arguments['network_interface_id'], arguments['region'],
+        arguments.get('limit'), arguments.get('start'))
+
+
+@register(
+    Tool(
+        name="get_instance_network_interface_ip",
+        description="Get one reserved IP of an instance network interface",
+        input_schema=_reference_schema(
+            {**_INSTANCE_NIC, "ip_id": {"type": "string", "description": "Reserved IP ID"}},
+            ["instance_id", "network_interface_id", "ip_id"]),
+    )
+)
+async def get_instance_network_interface_ip(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_instance_network_interface_ip(
+        arguments['instance_id'], arguments['network_interface_id'], arguments['ip_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="list_instance_network_interface_floating_ips",
+        description="List the floating IPs bound to an instance network interface",
+        input_schema=_reference_schema(_INSTANCE_NIC, ["instance_id", "network_interface_id"]),
+    )
+)
+async def list_instance_network_interface_floating_ips(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_instance_network_interface_floating_ips(
+        arguments['instance_id'], arguments['network_interface_id'], arguments['region'])

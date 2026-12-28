@@ -41,6 +41,13 @@ NEW_TOOLS = {
     'list_ipsec_policy_connections': ['ipsec_policy_id', 'region'],
     'list_routing_table_routes': ['vpc_id', 'routing_table_id', 'region'],
     'get_routing_table_route': ['vpc_id', 'routing_table_id', 'route_id', 'region'],
+    'list_subnet_reserved_ips': ['region', 'subnet_id'],
+    'get_subnet_reserved_ip': ['region', 'subnet_id', 'reserved_ip_id'],
+    'list_instance_network_interface_ips': ['region', 'instance_id', 'network_interface_id'],
+    'get_instance_network_interface_ip': ['region', 'instance_id', 'network_interface_id', 'ip_id'],
+    'list_instance_network_interface_floating_ips': ['region', 'instance_id', 'network_interface_id'],
+    'list_endpoint_gateway_ips': ['endpoint_gateway_id', 'region'],
+    'list_virtual_network_interface_floating_ips': ['vni_id', 'region'],
 }
 
 
@@ -326,3 +333,82 @@ class TestRoutingTableRouteTools:
 
         service.get_vpc_routing_table_route.assert_called_once_with('vpc-1', 'rt-1', 'r1')
         assert result['destination'] == '10.0.0.0/8' and result['region'] == 'us-east'
+
+
+class TestReservedIpTools:
+    @pytest.mark.asyncio
+    async def test_list_subnet_reserved_ips_passes_target_filters(self, vpc_manager, service):
+        service.list_subnet_reserved_ips.return_value = result_of({'reserved_ips': [{'id': 'ip1'}]})
+
+        result = await vpc_manager.list_subnet_reserved_ips(
+            'sn-1', 'us-east', target_resource_type='endpoint_gateway')
+
+        service.list_subnet_reserved_ips.assert_called_once_with(
+            'sn-1', limit=100, target_resource_type='endpoint_gateway')
+        assert result['reserved_ips'][0]['id'] == 'ip1'
+
+    @pytest.mark.asyncio
+    async def test_list_subnet_reserved_ips_fetches_all_pages(self, vpc_manager, service):
+        first = {'reserved_ips': [{'id': 'ip1'}], 'next': {'href': 'https://x/v1/subnets/sn-1/reserved_ips?start=p2'}}
+        service.list_subnet_reserved_ips.side_effect = [result_of(first), result_of({'reserved_ips': [{'id': 'ip2'}]})]
+
+        result = await vpc_manager.list_subnet_reserved_ips('sn-1', 'us-east')
+
+        assert service.list_subnet_reserved_ips.call_args_list[1].kwargs['start'] == 'p2'
+        assert [r['id'] for r in result['reserved_ips']] == ['ip1', 'ip2']
+
+    @pytest.mark.asyncio
+    async def test_get_subnet_reserved_ip(self, vpc_manager, service):
+        service.get_subnet_reserved_ip.return_value = result_of({'id': 'ip1', 'address': '10.0.0.4'})
+
+        result = await vpc_manager.get_subnet_reserved_ip('sn-1', 'ip1', 'us-east')
+
+        service.get_subnet_reserved_ip.assert_called_once_with('sn-1', 'ip1')
+        assert result['address'] == '10.0.0.4' and result['region'] == 'us-east'
+
+    @pytest.mark.asyncio
+    async def test_list_instance_network_interface_ips_single_page(self, vpc_manager, service):
+        body = {'ips': [{'id': 'ip1'}], 'next': {'href': 'https://x/v1/ips?start=p2'}}
+        service.list_instance_network_interface_ips.return_value = result_of(body)
+
+        result = await vpc_manager.list_instance_network_interface_ips('i-1', 'nic-1', 'us-east', limit=1)
+
+        service.list_instance_network_interface_ips.assert_called_once_with('i-1', 'nic-1', limit=1)
+        assert result['next_start'] == 'p2'
+
+    @pytest.mark.asyncio
+    async def test_get_instance_network_interface_ip(self, vpc_manager, service):
+        service.get_instance_network_interface_ip.return_value = result_of({'id': 'ip1'})
+
+        result = await vpc_manager.get_instance_network_interface_ip('i-1', 'nic-1', 'ip1', 'us-east')
+
+        service.get_instance_network_interface_ip.assert_called_once_with('i-1', 'nic-1', 'ip1')
+        assert result['id'] == 'ip1'
+
+    @pytest.mark.asyncio
+    async def test_list_instance_network_interface_floating_ips(self, vpc_manager, service):
+        service.list_instance_network_interface_floating_ips.return_value = result_of(
+            {'floating_ips': [{'id': 'fip1'}]})
+
+        result = await vpc_manager.list_instance_network_interface_floating_ips('i-1', 'nic-1', 'us-east')
+
+        service.list_instance_network_interface_floating_ips.assert_called_once_with('i-1', 'nic-1')
+        assert result['floating_ips'][0]['id'] == 'fip1'
+
+    @pytest.mark.asyncio
+    async def test_list_endpoint_gateway_ips(self, vpc_manager, service):
+        service.list_endpoint_gateway_ips.return_value = result_of({'ips': [{'id': 'ip1'}]})
+
+        result = await vpc_manager.list_endpoint_gateway_ips('egw-1', 'us-east')
+
+        service.list_endpoint_gateway_ips.assert_called_once_with('egw-1', limit=100)
+        assert result['ips'][0]['id'] == 'ip1'
+
+    @pytest.mark.asyncio
+    async def test_list_virtual_network_interface_floating_ips_uses_sdk_method(self, vpc_manager, service):
+        service.list_network_interface_floating_ips.return_value = result_of({'floating_ips': [{'id': 'fip1'}]})
+
+        result = await vpc_manager.list_virtual_network_interface_floating_ips('vni-1', 'us-east')
+
+        service.list_network_interface_floating_ips.assert_called_once_with('vni-1', limit=100)
+        assert result['floating_ips'][0]['id'] == 'fip1'

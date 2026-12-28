@@ -1932,6 +1932,53 @@ class VPCManager:
         result['instance_id'] = instance_id
         return result
 
+    async def list_subnet_reserved_ips(self, subnet_id: str, region: str, target_id: Optional[str] = None,
+                                       target_name: Optional[str] = None,
+                                       target_resource_type: Optional[str] = None,
+                                       limit: Optional[int] = None, start: Optional[str] = None) -> Dict[str, Any]:
+        """List the reserved IPs of a subnet, optionally only those bound to a given target"""
+        return await self._list_resources(
+            region, 'list_subnet_reserved_ips', 'reserved_ips', subnet_id, limit=limit, start=start,
+            target_id=target_id, target_name=target_name, target_resource_type=target_resource_type)
+
+    async def get_subnet_reserved_ip(self, subnet_id: str, reserved_ip_id: str, region: str) -> Dict[str, Any]:
+        """Get one reserved IP of a subnet"""
+        return await self._get_resource(region, 'get_subnet_reserved_ip', subnet_id, reserved_ip_id)
+
+    async def list_instance_network_interface_ips(self, instance_id: str, network_interface_id: str, region: str,
+                                                  limit: Optional[int] = None,
+                                                  start: Optional[str] = None) -> Dict[str, Any]:
+        """List the reserved IPs of an instance network interface"""
+        return await self._list_resources(
+            region, 'list_instance_network_interface_ips', 'ips', instance_id, network_interface_id,
+            limit=limit, start=start)
+
+    async def get_instance_network_interface_ip(self, instance_id: str, network_interface_id: str, ip_id: str,
+                                                region: str) -> Dict[str, Any]:
+        """Get one reserved IP of an instance network interface"""
+        return await self._get_resource(
+            region, 'get_instance_network_interface_ip', instance_id, network_interface_id, ip_id)
+
+    async def list_instance_network_interface_floating_ips(self, instance_id: str, network_interface_id: str,
+                                                           region: str) -> Dict[str, Any]:
+        """List the floating IPs bound to an instance network interface"""
+        return await self._list_resources(
+            region, 'list_instance_network_interface_floating_ips', 'floating_ips', instance_id,
+            network_interface_id, paginated=False)
+
+    async def list_endpoint_gateway_ips(self, endpoint_gateway_id: str, region: str, limit: Optional[int] = None,
+                                        start: Optional[str] = None) -> Dict[str, Any]:
+        """List the reserved IPs bound to an endpoint gateway"""
+        return await self._list_resources(
+            region, 'list_endpoint_gateway_ips', 'ips', endpoint_gateway_id, limit=limit, start=start)
+
+    async def list_virtual_network_interface_floating_ips(self, vni_id: str, region: str,
+                                                          limit: Optional[int] = None,
+                                                          start: Optional[str] = None) -> Dict[str, Any]:
+        """List the floating IPs bound to a virtual network interface"""
+        return await self._list_resources(
+            region, 'list_network_interface_floating_ips', 'floating_ips', vni_id, limit=limit, start=start)
+
     async def list_instance_volume_attachments(self, instance_id: str, region: str) -> Dict[str, Any]:
         """List volume attachments of an instance"""
         result = await self._list_resources(

@@ -461,3 +461,48 @@ async def list_routing_table_routes(ctx: ToolContext, arguments: Dict[str, Any])
 async def get_routing_table_route(ctx: ToolContext, arguments: Dict[str, Any]):
     return await ctx.vpc_manager.get_routing_table_route(
         arguments['vpc_id'], arguments['routing_table_id'], arguments['route_id'], arguments['region'])
+
+
+def _ip_schema(properties: Dict[str, Any], required: list) -> Dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            **properties,
+            "region": {"type": "string", "description": "Region name"},
+            "limit": {
+                "type": "integer",
+                "description": "Maximum number of results per page (optional; omit to return all results)"
+            },
+            "start": {
+                "type": "string",
+                "description": "Pagination start token from a previous next_start (optional)"
+            }
+        },
+        "required": [*required, "region"]
+    }
+
+
+@register(
+    Tool(
+        name="list_endpoint_gateway_ips",
+        description="List the reserved IPs bound to an endpoint gateway (virtual private endpoint)",
+        input_schema=_ip_schema(
+            {"endpoint_gateway_id": {"type": "string", "description": "Endpoint gateway ID"}}, ["endpoint_gateway_id"]),
+    )
+)
+async def list_endpoint_gateway_ips(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_endpoint_gateway_ips(
+        arguments['endpoint_gateway_id'], arguments['region'], arguments.get('limit'), arguments.get('start'))
+
+
+@register(
+    Tool(
+        name="list_virtual_network_interface_floating_ips",
+        description="List the floating IPs bound to a virtual network interface",
+        input_schema=_ip_schema(
+            {"vni_id": {"type": "string", "description": "Virtual network interface ID"}}, ["vni_id"]),
+    )
+)
+async def list_virtual_network_interface_floating_ips(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_virtual_network_interface_floating_ips(
+        arguments['vni_id'], arguments['region'], arguments.get('limit'), arguments.get('start'))
