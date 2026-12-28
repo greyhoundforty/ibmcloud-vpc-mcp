@@ -405,8 +405,8 @@ async def analyze_unused_resources(ctx: ToolContext, arguments: Dict[str, Any]):
             "properties": {
                 "tag_type": {
                     "type": "string",
-                    "enum": ["user", "access"],
-                    "description": "Type of tag to list (default user)"
+                    "enum": ["user", "service", "access"],
+                    "description": "Type of tag to list (default user). Service tags use the account that owns the API key"
                 },
                 "attached_to": {
                     "type": "string",

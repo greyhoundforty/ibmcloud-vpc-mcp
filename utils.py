@@ -1595,6 +1595,8 @@ class VPCManager:
         """
         single_page = limit is not None or offset is not None
         params = {'tag_type': tag_type, 'limit': limit if limit is not None else TAG_PAGE_LIMIT}
+        if tag_type == 'service':
+            params['account_id'] = await self.get_account_id()  # required by the API for service tags
         if attached_to:
             params['attached_to'] = attached_to
         next_offset = offset or 0

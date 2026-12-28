@@ -354,6 +354,29 @@ class TestVpnPolicyAndTagLists:
         assert result['next_offset'] == 3 and result['tags'] == ['a', 'b']
 
     @pytest.mark.asyncio
+    async def test_list_service_tags_send_the_account_id_of_the_api_key(self, vpc_manager):
+        client = MagicMock()
+        client.list_tags.return_value = MagicMock(
+            get_result=MagicMock(return_value={'total_count': 1, 'items': [{'name': 'svc'}]}))
+        with patch.object(vpc_manager, '_get_tagging_client', return_value=client), \
+                patch.object(vpc_manager, 'get_account_id', AsyncMock(return_value='acct-1')):
+            result = await vpc_manager.list_tags(tag_type='service')
+
+        assert client.list_tags.call_args.kwargs['account_id'] == 'acct-1'
+        assert result['tags'] == ['svc'] and result['tag_type'] == 'service'
+
+    @pytest.mark.asyncio
+    async def test_list_user_tags_do_not_look_up_the_account_id(self, vpc_manager):
+        client = MagicMock()
+        client.list_tags.return_value = MagicMock(get_result=MagicMock(return_value={'total_count': 0, 'items': []}))
+        with patch.object(vpc_manager, '_get_tagging_client', return_value=client), \
+                patch.object(vpc_manager, 'get_account_id', AsyncMock()) as account_id:
+            await vpc_manager.list_tags()
+
+        account_id.assert_not_called()
+        assert 'account_id' not in client.list_tags.call_args.kwargs
+
+    @pytest.mark.asyncio
     async def test_list_tags_empty_account(self, vpc_manager):
         client = MagicMock()
         client.list_tags.return_value = MagicMock(get_result=MagicMock(return_value={'total_count': 0, 'items': []}))
