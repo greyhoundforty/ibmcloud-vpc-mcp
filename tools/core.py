@@ -649,3 +649,60 @@ async def get_public_gateway(ctx: ToolContext, arguments: Dict[str, Any]):
 async def get_instance_network_interface(ctx: ToolContext, arguments: Dict[str, Any]):
     return await ctx.vpc_manager.get_instance_network_interface(
         arguments['instance_id'], arguments['network_interface_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="get_instance_volume_attachment",
+        description="Get one volume attachment of an instance",
+        input_schema=_reference_schema(
+            {"instance_id": {"type": "string", "description": "Instance ID"},
+             "attachment_id": {"type": "string", "description": "Volume attachment ID"}},
+            ["instance_id", "attachment_id"]),
+    )
+)
+async def get_instance_volume_attachment(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_instance_volume_attachment(
+        arguments['instance_id'], arguments['attachment_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="get_instance_network_interface_floating_ip",
+        description="Get one floating IP bound to an instance network interface",
+        input_schema=_reference_schema(
+            {**_INSTANCE_NIC, "floating_ip_id": {"type": "string", "description": "Floating IP ID"}},
+            ["instance_id", "network_interface_id", "floating_ip_id"]),
+    )
+)
+async def get_instance_network_interface_floating_ip(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_instance_network_interface_floating_ip(
+        arguments['instance_id'], arguments['network_interface_id'], arguments['floating_ip_id'],
+        arguments['region'])
+
+
+@register(
+    Tool(
+        name="get_instance_profile",
+        description="Get one instance profile (a vCPU, memory and bandwidth size) by name",
+        input_schema=_reference_schema(
+            {"name": {"type": "string", "description": "Instance profile name, e.g. bx2-2x8"}}, ["name"]),
+    )
+)
+async def get_instance_profile(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_instance_profile(arguments['name'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="get_region",
+        description="Get one region by name, including its endpoint and status",
+        input_schema={
+            "type": "object",
+            "properties": {"name": {"type": "string", "description": "Region name, e.g. us-south"}},
+            "required": ["name"]
+        },
+    )
+)
+async def get_region(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_region(arguments['name'])

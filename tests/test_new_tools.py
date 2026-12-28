@@ -58,6 +58,10 @@ NEW_TOOLS = {
     'get_floating_ip': ['region', 'floating_ip_id'],
     'get_public_gateway': ['region', 'public_gateway_id'],
     'get_instance_network_interface': ['region', 'instance_id', 'network_interface_id'],
+    'get_instance_volume_attachment': ['region', 'instance_id', 'attachment_id'],
+    'get_instance_network_interface_floating_ip': ['region', 'instance_id', 'network_interface_id', 'floating_ip_id'],
+    'get_instance_profile': ['region', 'name'],
+    'get_region': ['name'],
 }
 
 
@@ -489,6 +493,10 @@ class TestCoreGetTools:
         ('get_floating_ip', 'get_floating_ip', ('fip-1',), ('fip-1',)),
         ('get_public_gateway', 'get_public_gateway', ('pgw-1',), ('pgw-1',)),
         ('get_instance_network_interface', 'get_instance_network_interface', ('i-1', 'nic-1'), ('i-1', 'nic-1')),
+        ('get_instance_volume_attachment', 'get_instance_volume_attachment', ('i-1', 'va-1'), ('i-1', 'va-1')),
+        ('get_instance_network_interface_floating_ip', 'get_instance_network_interface_floating_ip',
+         ('i-1', 'nic-1', 'fip-1'), ('i-1', 'nic-1', 'fip-1')),
+        ('get_instance_profile', 'get_instance_profile', ('bx2-2x8',), ('bx2-2x8',)),
     ])
     async def test_get_calls_sdk_and_tags_region(self, vpc_manager, service, method, sdk_method, args, sdk_args):
         getattr(service, sdk_method).return_value = result_of({'id': 'x'})
@@ -497,3 +505,14 @@ class TestCoreGetTools:
 
         getattr(service, sdk_method).assert_called_once_with(*sdk_args)
         assert result['id'] == 'x' and result['region'] == 'us-east'
+
+    @pytest.mark.asyncio
+    async def test_get_region_asks_us_south_without_tagging_a_region(self, vpc_manager):
+        svc = MagicMock()
+        svc.get_region.return_value = result_of({'name': 'eu-de', 'status': 'available'})
+        with patch.object(vpc_manager, '_get_vpc_client', return_value=svc) as get_client:
+            result = await vpc_manager.get_region('eu-de')
+
+        get_client.assert_called_once_with('us-south')
+        svc.get_region.assert_called_once_with('eu-de')
+        assert result == {'name': 'eu-de', 'status': 'available'}

@@ -1633,6 +1633,27 @@ class VPCManager:
         """Get one network interface of an instance"""
         return await self._get_resource(region, 'get_instance_network_interface', instance_id, network_interface_id)
 
+    async def get_instance_volume_attachment(self, instance_id: str, attachment_id: str,
+                                             region: str) -> Dict[str, Any]:
+        """Get one volume attachment of an instance"""
+        return await self._get_resource(region, 'get_instance_volume_attachment', instance_id, attachment_id)
+
+    async def get_instance_network_interface_floating_ip(self, instance_id: str, network_interface_id: str,
+                                                         floating_ip_id: str, region: str) -> Dict[str, Any]:
+        """Get one floating IP bound to an instance network interface"""
+        return await self._get_resource(
+            region, 'get_instance_network_interface_floating_ip', instance_id, network_interface_id, floating_ip_id)
+
+    async def get_instance_profile(self, name: str, region: str) -> Dict[str, Any]:
+        """Get one instance profile by name"""
+        return await self._get_resource(region, 'get_instance_profile', name)
+
+    async def get_region(self, name: str) -> Dict[str, Any]:
+        """Get one region by name"""
+        # Like list_regions, ask us-south; regions are not region-specific resources
+        service = self._get_vpc_client('us-south')
+        return service.get_region(name).get_result()
+
     async def instance_action(self, instance_id: str, region: str, action_type: str,
                               force: bool = False) -> Dict[str, Any]:
         """Start, stop or reboot an instance (action_type: 'start', 'stop' or 'reboot')"""
