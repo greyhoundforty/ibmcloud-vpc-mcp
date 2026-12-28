@@ -12,7 +12,7 @@ import ibm_vpc
 from ibm_cloud_sdk_core import ApiException
 from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
 from ibm_cloud_networking_services import DnsSvcsV1, TransitGatewayApisV1
-from ibm_platform_services import GlobalTaggingV1, IamIdentityV1, ResourceManagerV2
+from ibm_platform_services import GlobalTaggingV1, IamIdentityV1, ResourceControllerV2, ResourceManagerV2
 
 from pagination import fetch_all_pages, next_start_meta
 
@@ -22,6 +22,9 @@ _REGION_PATTERN = re.compile(r'[a-z]{2}-[a-z0-9]+')
 
 # Page size when fetching every page of a DNS Services list (API maximum is 200)
 DNS_PAGE_LIMIT = 200
+
+# Global Catalog ID of the DNS Services offering (dns-svcs); filters Resource Controller instance lists
+DNS_SERVICES_RESOURCE_ID = 'b4ed8a30-936f-11e9-b289-1d079699cbe5'
 
 # Page size when fetching every page of a Global Tagging list (API maximum is 1000)
 TAG_PAGE_LIMIT = 1000
@@ -38,6 +41,7 @@ class VPCManager:
         self._dns_client: Optional[DnsSvcsV1] = None
         self._tagging_client: Optional[GlobalTaggingV1] = None
         self._resource_manager_client: Optional[ResourceManagerV2] = None
+        self._resource_controller_client: Optional[ResourceControllerV2] = None
         self._account_id: Optional[str] = None
 
 
@@ -67,6 +71,12 @@ class VPCManager:
                 raise
             self._account_id = response['account_id']
         return self._account_id
+
+    def _get_resource_controller_client(self) -> ResourceControllerV2:
+        """Get or create the (global) Resource Controller client."""
+        if self._resource_controller_client is None:
+            self._resource_controller_client = ResourceControllerV2(authenticator=self.authenticator)
+        return self._resource_controller_client
 
     def _get_resource_manager_client(self) -> ResourceManagerV2:
         """Get or create the (global) Resource Manager client."""
@@ -1622,6 +1632,34 @@ class VPCManager:
             raise
         more = {'next_offset': next_offset} if next_offset < total else {}
         return {'tags': tags, 'count': len(tags), 'total_count': total, 'tag_type': tag_type, **more}
+
+    async def list_dns_instances(self, name: Optional[str] = None, limit: Optional[int] = None,
+                                 start: Optional[str] = None) -> Dict[str, Any]:
+        """List the account's DNS Services instances (the GUID is the instance_id the DNS tools need).
+
+        Without `limit` or `start` every page is fetched; with either, a single page is returned
+        and `next_start` holds the token for the following page (if any).
+        """
+        params = {'resource_id': DNS_SERVICES_RESOURCE_ID, 'name': name, 'limit': limit, 'start': start}
+        params = {k: v for k, v in params.items() if v is not None}
+        try:
+            response = fetch_all_pages(
+                self._get_resource_controller_client().list_resource_instances, 'resources', params)
+        except ApiException as e:
+            logger.error(f"Error listing DNS Services instances: {e}")
+            raise
+        instances = [
+            {
+                'guid': r.get('guid'),
+                'name': r.get('name'),
+                'region_id': r.get('region_id'),
+                'state': r.get('state'),
+                'resource_group_id': r.get('resource_group_id'),
+                'crn': r.get('crn'),
+            }
+            for r in response.get('resources', [])
+        ]
+        return {'dns_instances': instances, 'count': len(instances), **next_start_meta(response)}
 
     async def list_resource_groups(self, name: Optional[str] = None,
                                    default: Optional[bool] = None) -> Dict[str, Any]:

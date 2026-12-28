@@ -11,12 +11,13 @@ def start_token(response: Dict[str, Any]) -> Optional[str]:
     """Extract the `start` token of the next page from a list response, if any.
 
     VPC responses carry it in the query string of next.href; Transit Gateway
-    responses also provide next.start directly.
+    responses also provide next.start directly; Resource Controller responses use
+    a top-level next_url.
     """
     nxt = response.get('next') or {}
     if nxt.get('start'):
         return nxt['start']
-    href = nxt.get('href')
+    href = nxt.get('href') or response.get('next_url')
     if not href:
         return None
     return parse_qs(urlparse(href).query).get('start', [None])[0]
@@ -50,4 +51,5 @@ def fetch_all_pages(call: Callable[..., Any], key: str, params: Dict[str, Any]) 
         token = start_token(page)
     response[key] = items
     response.pop('next', None)
+    response.pop('next_url', None)
     return response

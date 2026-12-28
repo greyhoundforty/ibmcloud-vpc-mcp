@@ -35,6 +35,10 @@ class TestStartToken:
     def test_prefers_explicit_start_field(self):
         assert pagination.start_token({'next': {'href': 'https://x/tgw', 'start': 'tok'}}) == 'tok'
 
+    def test_reads_resource_controller_next_url(self):
+        body = {'next_url': '/v2/resource_instances?limit=100&start=rc%3D%3D'}
+        assert pagination.start_token(body) == 'rc=='
+
     def test_no_next_page(self):
         assert pagination.start_token({'vpcs': []}) is None
         assert pagination.next_start_meta({}) == {}
@@ -384,3 +388,39 @@ class TestVpnPolicyAndTagLists:
             result = await vpc_manager.list_tags()
 
         assert result['tags'] == [] and 'next_offset' not in result
+
+
+class TestDnsInstances:
+    @staticmethod
+    def instance(guid):
+        return {'guid': guid, 'name': f'dns-{guid}', 'region_id': 'global', 'state': 'active',
+                'resource_group_id': 'rg-1', 'crn': f'crn:{guid}', 'extra': 'dropped'}
+
+    @pytest.mark.asyncio
+    async def test_fetches_all_pages_filtered_to_dns_services_and_trims_fields(self, vpc_manager):
+        client = MagicMock()
+        client.list_resource_instances.side_effect = [
+            MagicMock(get_result=MagicMock(return_value={
+                'resources': [self.instance('g1')], 'next_url': '/v2/resource_instances?start=p2'})),
+            MagicMock(get_result=MagicMock(return_value={'resources': [self.instance('g2')], 'next_url': None})),
+        ]
+        with patch.object(vpc_manager, '_get_resource_controller_client', return_value=client):
+            result = await vpc_manager.list_dns_instances(name='dns-g1')
+
+        first, second = (c.kwargs for c in client.list_resource_instances.call_args_list)
+        assert first == {'resource_id': 'b4ed8a30-936f-11e9-b289-1d079699cbe5', 'name': 'dns-g1', 'limit': 100}
+        assert second['start'] == 'p2'
+        assert [i['guid'] for i in result['dns_instances']] == ['g1', 'g2']
+        assert 'extra' not in result['dns_instances'][0]
+        assert result['count'] == 2 and 'next_start' not in result
+
+    @pytest.mark.asyncio
+    async def test_single_page_reports_next_start(self, vpc_manager):
+        client = MagicMock()
+        client.list_resource_instances.return_value = MagicMock(get_result=MagicMock(return_value={
+            'resources': [self.instance('g1')], 'next_url': '/v2/resource_instances?limit=1&start=p2'}))
+        with patch.object(vpc_manager, '_get_resource_controller_client', return_value=client):
+            result = await vpc_manager.list_dns_instances(limit=1)
+
+        client.list_resource_instances.assert_called_once()
+        assert result['next_start'] == 'p2' and result['count'] == 1
