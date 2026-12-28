@@ -12,7 +12,7 @@ import ibm_vpc
 from ibm_cloud_sdk_core import ApiException
 from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
 from ibm_cloud_networking_services import DnsSvcsV1, TransitGatewayApisV1
-from ibm_platform_services import GlobalTaggingV1
+from ibm_platform_services import GlobalTaggingV1, IamIdentityV1
 
 from pagination import fetch_all_pages, next_start_meta
 
@@ -37,6 +37,7 @@ class VPCManager:
         self._tgw_client: Optional[TransitGatewayApisV1] = None
         self._dns_client: Optional[DnsSvcsV1] = None
         self._tagging_client: Optional[GlobalTaggingV1] = None
+        self._account_id: Optional[str] = None
 
 
     def _get_tgw_client(self) -> TransitGatewayApisV1:
@@ -53,6 +54,18 @@ class VPCManager:
         if self._dns_client is None:
             self._dns_client = DnsSvcsV1(authenticator=self.authenticator)
         return self._dns_client
+
+    async def get_account_id(self) -> str:
+        """Account ID that owns the configured API key, looked up once via IAM Identity and cached."""
+        if self._account_id is None:
+            try:
+                response = IamIdentityV1(authenticator=self.authenticator).get_api_keys_details(
+                    iam_api_key=self.authenticator.token_manager.apikey).get_result()
+            except ApiException as e:
+                logger.error(f"Error looking up the account ID of the API key: {e}")
+                raise
+            self._account_id = response['account_id']
+        return self._account_id
 
     def _get_tagging_client(self) -> GlobalTaggingV1:
         """Get or create the (global) Global Tagging client."""

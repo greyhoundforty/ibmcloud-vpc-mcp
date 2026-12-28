@@ -1041,3 +1041,35 @@ ca ca.crt
             
             with pytest.raises(ApiException):
                 await vpc_manager.list_vpn_server_clients('vpn-server-1', 'us-south')
+
+
+class TestAccountId:
+    @staticmethod
+    def make_manager():
+        authenticator = Mock()
+        authenticator.token_manager.apikey = 'secret-key'
+        return VPCManager(authenticator)
+
+    @pytest.mark.asyncio
+    async def test_account_id_is_looked_up_from_the_api_key_and_cached(self):
+        manager = self.make_manager()
+        with patch('utils.IamIdentityV1') as identity:
+            details = identity.return_value.get_api_keys_details
+            details.return_value.get_result.return_value = {'account_id': 'acct-1'}
+
+            assert await manager.get_account_id() == 'acct-1'
+            assert await manager.get_account_id() == 'acct-1'
+
+        identity.assert_called_once_with(authenticator=manager.authenticator)
+        details.assert_called_once_with(iam_api_key='secret-key')
+
+    @pytest.mark.asyncio
+    async def test_account_id_lookup_error_propagates_and_is_not_cached(self):
+        manager = self.make_manager()
+        with patch('utils.IamIdentityV1') as identity:
+            details = identity.return_value.get_api_keys_details
+            details.return_value.get_result.side_effect = [ApiException(403, message='forbidden'), {'account_id': 'acct-1'}]
+
+            with pytest.raises(ApiException):
+                await manager.get_account_id()
+            assert await manager.get_account_id() == 'acct-1'
