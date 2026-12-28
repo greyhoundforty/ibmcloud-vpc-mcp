@@ -602,3 +602,50 @@ async def get_instance_network_interface_ip(ctx: ToolContext, arguments: Dict[st
 async def list_instance_network_interface_floating_ips(ctx: ToolContext, arguments: Dict[str, Any]):
     return await ctx.vpc_manager.list_instance_network_interface_floating_ips(
         arguments['instance_id'], arguments['network_interface_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="get_subnet",
+        description="Get detailed information about a subnet",
+        input_schema=_reference_schema(_SUBNET_ID, ["subnet_id"]),
+    )
+)
+async def get_subnet(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_subnet(arguments['subnet_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="get_floating_ip",
+        description="Get detailed information about a floating IP",
+        input_schema=_reference_schema(
+            {"floating_ip_id": {"type": "string", "description": "Floating IP ID"}}, ["floating_ip_id"]),
+    )
+)
+async def get_floating_ip(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_floating_ip(arguments['floating_ip_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="get_public_gateway",
+        description="Get detailed information about a public gateway",
+        input_schema=_reference_schema(
+            {"public_gateway_id": {"type": "string", "description": "Public gateway ID"}}, ["public_gateway_id"]),
+    )
+)
+async def get_public_gateway(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_public_gateway(arguments['public_gateway_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="get_instance_network_interface",
+        description="Get one network interface of an instance",
+        input_schema=_reference_schema(_INSTANCE_NIC, ["instance_id", "network_interface_id"]),
+    )
+)
+async def get_instance_network_interface(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_instance_network_interface(
+        arguments['instance_id'], arguments['network_interface_id'], arguments['region'])

@@ -54,6 +54,10 @@ NEW_TOOLS = {
     'get_load_balancer_listener_policy_rule': ['load_balancer_id', 'listener_id', 'policy_id', 'rule_id', 'region'],
     'list_load_balancer_profiles': ['region'],
     'get_load_balancer_profile': ['name', 'region'],
+    'get_subnet': ['region', 'subnet_id'],
+    'get_floating_ip': ['region', 'floating_ip_id'],
+    'get_public_gateway': ['region', 'public_gateway_id'],
+    'get_instance_network_interface': ['region', 'instance_id', 'network_interface_id'],
 }
 
 
@@ -476,3 +480,20 @@ class TestLoadBalancerPolicyAndProfileTools:
 
         service.get_load_balancer_profile.assert_called_once_with('network-fixed')
         assert result['name'] == 'network-fixed'
+
+
+class TestCoreGetTools:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize('method,sdk_method,args,sdk_args', [
+        ('get_subnet', 'get_subnet', ('sn-1',), ('sn-1',)),
+        ('get_floating_ip', 'get_floating_ip', ('fip-1',), ('fip-1',)),
+        ('get_public_gateway', 'get_public_gateway', ('pgw-1',), ('pgw-1',)),
+        ('get_instance_network_interface', 'get_instance_network_interface', ('i-1', 'nic-1'), ('i-1', 'nic-1')),
+    ])
+    async def test_get_calls_sdk_and_tags_region(self, vpc_manager, service, method, sdk_method, args, sdk_args):
+        getattr(service, sdk_method).return_value = result_of({'id': 'x'})
+
+        result = await getattr(vpc_manager, method)(*args, 'us-east')
+
+        getattr(service, sdk_method).assert_called_once_with(*sdk_args)
+        assert result['id'] == 'x' and result['region'] == 'us-east'

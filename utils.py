@@ -1616,6 +1616,23 @@ class VPCManager:
         """Get detailed information about a specific instance"""
         return await self._get_resource(region, 'get_instance', instance_id)
 
+    async def get_subnet(self, subnet_id: str, region: str) -> Dict[str, Any]:
+        """Get detailed information about a subnet"""
+        return await self._get_resource(region, 'get_subnet', subnet_id)
+
+    async def get_floating_ip(self, floating_ip_id: str, region: str) -> Dict[str, Any]:
+        """Get detailed information about a floating IP"""
+        return await self._get_resource(region, 'get_floating_ip', floating_ip_id)
+
+    async def get_public_gateway(self, public_gateway_id: str, region: str) -> Dict[str, Any]:
+        """Get detailed information about a public gateway"""
+        return await self._get_resource(region, 'get_public_gateway', public_gateway_id)
+
+    async def get_instance_network_interface(self, instance_id: str, network_interface_id: str,
+                                             region: str) -> Dict[str, Any]:
+        """Get one network interface of an instance"""
+        return await self._get_resource(region, 'get_instance_network_interface', instance_id, network_interface_id)
+
     async def instance_action(self, instance_id: str, region: str, action_type: str,
                               force: bool = False) -> Dict[str, Any]:
         """Start, stop or reboot an instance (action_type: 'start', 'stop' or 'reboot')"""
