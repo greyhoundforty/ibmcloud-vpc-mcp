@@ -48,6 +48,12 @@ NEW_TOOLS = {
     'list_instance_network_interface_floating_ips': ['region', 'instance_id', 'network_interface_id'],
     'list_endpoint_gateway_ips': ['endpoint_gateway_id', 'region'],
     'list_virtual_network_interface_floating_ips': ['vni_id', 'region'],
+    'list_load_balancer_listener_policies': ['load_balancer_id', 'listener_id', 'region'],
+    'get_load_balancer_listener_policy': ['load_balancer_id', 'listener_id', 'policy_id', 'region'],
+    'list_load_balancer_listener_policy_rules': ['load_balancer_id', 'listener_id', 'policy_id', 'region'],
+    'get_load_balancer_listener_policy_rule': ['load_balancer_id', 'listener_id', 'policy_id', 'rule_id', 'region'],
+    'list_load_balancer_profiles': ['region'],
+    'get_load_balancer_profile': ['name', 'region'],
 }
 
 
@@ -412,3 +418,61 @@ class TestReservedIpTools:
 
         service.list_network_interface_floating_ips.assert_called_once_with('vni-1', limit=100)
         assert result['floating_ips'][0]['id'] == 'fip1'
+
+
+class TestLoadBalancerPolicyAndProfileTools:
+    @pytest.mark.asyncio
+    async def test_list_policies_adds_parent_ids(self, vpc_manager, service):
+        service.list_load_balancer_listener_policies.return_value = result_of({'policies': [{'id': 'p1'}]})
+
+        result = await vpc_manager.list_load_balancer_listener_policies('lb-1', 'l-1', 'us-east')
+
+        service.list_load_balancer_listener_policies.assert_called_once_with('lb-1', 'l-1')
+        assert result['policies'][0]['id'] == 'p1'
+        assert result['load_balancer_id'] == 'lb-1' and result['listener_id'] == 'l-1'
+
+    @pytest.mark.asyncio
+    async def test_get_policy(self, vpc_manager, service):
+        service.get_load_balancer_listener_policy.return_value = result_of({'id': 'p1', 'action': 'forward'})
+
+        result = await vpc_manager.get_load_balancer_listener_policy('lb-1', 'l-1', 'p1', 'us-east')
+
+        service.get_load_balancer_listener_policy.assert_called_once_with('lb-1', 'l-1', 'p1')
+        assert result['action'] == 'forward' and result['region'] == 'us-east'
+
+    @pytest.mark.asyncio
+    async def test_list_policy_rules_adds_parent_ids(self, vpc_manager, service):
+        service.list_load_balancer_listener_policy_rules.return_value = result_of({'rules': [{'id': 'r1'}]})
+
+        result = await vpc_manager.list_load_balancer_listener_policy_rules('lb-1', 'l-1', 'p1', 'us-east')
+
+        service.list_load_balancer_listener_policy_rules.assert_called_once_with('lb-1', 'l-1', 'p1')
+        assert result['rules'][0]['id'] == 'r1' and result['policy_id'] == 'p1'
+
+    @pytest.mark.asyncio
+    async def test_get_policy_rule(self, vpc_manager, service):
+        service.get_load_balancer_listener_policy_rule.return_value = result_of({'id': 'r1'})
+
+        result = await vpc_manager.get_load_balancer_listener_policy_rule('lb-1', 'l-1', 'p1', 'r1', 'us-east')
+
+        service.get_load_balancer_listener_policy_rule.assert_called_once_with('lb-1', 'l-1', 'p1', 'r1')
+        assert result['id'] == 'r1'
+
+    @pytest.mark.asyncio
+    async def test_list_profiles_fetches_all_pages(self, vpc_manager, service):
+        first = {'profiles': [{'name': 'a'}], 'next': {'href': 'https://x/v1/load_balancer/profiles?start=p2'}}
+        service.list_load_balancer_profiles.side_effect = [result_of(first), result_of({'profiles': [{'name': 'b'}]})]
+
+        result = await vpc_manager.list_load_balancer_profiles('us-east')
+
+        assert service.list_load_balancer_profiles.call_args_list[1].kwargs['start'] == 'p2'
+        assert [p['name'] for p in result['profiles']] == ['a', 'b']
+
+    @pytest.mark.asyncio
+    async def test_get_profile_by_name(self, vpc_manager, service):
+        service.get_load_balancer_profile.return_value = result_of({'name': 'network-fixed'})
+
+        result = await vpc_manager.get_load_balancer_profile('network-fixed', 'us-east')
+
+        service.get_load_balancer_profile.assert_called_once_with('network-fixed')
+        assert result['name'] == 'network-fixed'

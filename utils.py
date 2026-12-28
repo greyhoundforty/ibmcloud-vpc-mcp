@@ -2044,6 +2044,49 @@ class VPCManager:
         result['pool_id'] = pool_id
         return result
 
+    async def list_load_balancer_listener_policies(self, load_balancer_id: str, listener_id: str,
+                                                   region: str) -> Dict[str, Any]:
+        """List the policies of a load balancer listener"""
+        result = await self._list_resources(
+            region, 'list_load_balancer_listener_policies', 'policies', load_balancer_id, listener_id,
+            paginated=False)
+        result['load_balancer_id'] = load_balancer_id
+        result['listener_id'] = listener_id
+        return result
+
+    async def get_load_balancer_listener_policy(self, load_balancer_id: str, listener_id: str, policy_id: str,
+                                                region: str) -> Dict[str, Any]:
+        """Get one policy of a load balancer listener"""
+        return await self._get_resource(
+            region, 'get_load_balancer_listener_policy', load_balancer_id, listener_id, policy_id)
+
+    async def list_load_balancer_listener_policy_rules(self, load_balancer_id: str, listener_id: str,
+                                                       policy_id: str, region: str) -> Dict[str, Any]:
+        """List the rules of a load balancer listener policy"""
+        result = await self._list_resources(
+            region, 'list_load_balancer_listener_policy_rules', 'rules', load_balancer_id, listener_id,
+            policy_id, paginated=False)
+        result['load_balancer_id'] = load_balancer_id
+        result['listener_id'] = listener_id
+        result['policy_id'] = policy_id
+        return result
+
+    async def get_load_balancer_listener_policy_rule(self, load_balancer_id: str, listener_id: str,
+                                                     policy_id: str, rule_id: str, region: str) -> Dict[str, Any]:
+        """Get one rule of a load balancer listener policy"""
+        return await self._get_resource(
+            region, 'get_load_balancer_listener_policy_rule', load_balancer_id, listener_id, policy_id, rule_id)
+
+    async def list_load_balancer_profiles(self, region: str, limit: Optional[int] = None,
+                                          start: Optional[str] = None) -> Dict[str, Any]:
+        """List the load balancer profiles available in a region"""
+        return await self._list_resources(
+            region, 'list_load_balancer_profiles', 'profiles', limit=limit, start=start)
+
+    async def get_load_balancer_profile(self, name: str, region: str) -> Dict[str, Any]:
+        """Get one load balancer profile by name"""
+        return await self._get_resource(region, 'get_load_balancer_profile', name)
+
     async def list_endpoint_gateways(self, region: str, vpc_id: Optional[str] = None,
                                      name: Optional[str] = None,
                                      resource_group_id: Optional[str] = None,
