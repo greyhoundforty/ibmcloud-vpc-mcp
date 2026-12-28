@@ -431,3 +431,92 @@ async def list_tags(ctx: ToolContext, arguments: Dict[str, Any]):
         arguments.get('limit'),
         arguments.get('offset')
     )
+
+
+def _reference_schema(properties: Dict[str, Any], required: list, paged: bool = False) -> Dict[str, Any]:
+    properties = {"region": {"type": "string", "description": "Region name"}, **properties}
+    if paged:
+        properties["limit"] = {
+            "type": "integer",
+            "description": "Maximum number of results per page (optional; omit to return all results)"
+        }
+        properties["start"] = {
+            "type": "string",
+            "description": "Pagination start token from a previous next_start (optional)"
+        }
+    return {"type": "object", "properties": properties, "required": ["region", *required]}
+
+
+@register(
+    Tool(
+        name="list_region_zones",
+        description="List the zones of a region (for example us-south-1, us-south-2, us-south-3)",
+        input_schema=_reference_schema({}, []),
+    )
+)
+async def list_region_zones(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_region_zones(arguments['region'])
+
+
+@register(
+    Tool(
+        name="get_region_zone",
+        description="Get one zone of a region by name",
+        input_schema=_reference_schema(
+            {"zone_name": {"type": "string", "description": "Zone name, e.g. us-south-1"}}, ["zone_name"]),
+    )
+)
+async def get_region_zone(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_region_zone(arguments['region'], arguments['zone_name'])
+
+
+@register(
+    Tool(
+        name="list_operating_systems",
+        description="List the operating systems available for images and instances in a region",
+        input_schema=_reference_schema({}, [], paged=True),
+    )
+)
+async def list_operating_systems(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_operating_systems(
+        arguments['region'], arguments.get('limit'), arguments.get('start'))
+
+
+@register(
+    Tool(
+        name="get_operating_system",
+        description="Get one operating system by name",
+        input_schema=_reference_schema(
+            {"name": {"type": "string", "description": "Operating system name, e.g. ubuntu-24-04-amd64"}}, ["name"]),
+    )
+)
+async def get_operating_system(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_operating_system(arguments['region'], arguments['name'])
+
+
+@register(
+    Tool(
+        name="list_vpc_address_prefixes",
+        description="List the address prefixes (CIDR blocks per zone) of a VPC",
+        input_schema=_reference_schema(
+            {"vpc_id": {"type": "string", "description": "VPC ID"}}, ["vpc_id"], paged=True),
+    )
+)
+async def list_vpc_address_prefixes(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_vpc_address_prefixes(
+        arguments['vpc_id'], arguments['region'], arguments.get('limit'), arguments.get('start'))
+
+
+@register(
+    Tool(
+        name="get_vpc_address_prefix",
+        description="Get one address prefix of a VPC",
+        input_schema=_reference_schema(
+            {"vpc_id": {"type": "string", "description": "VPC ID"},
+             "address_prefix_id": {"type": "string", "description": "Address prefix ID"}},
+            ["vpc_id", "address_prefix_id"]),
+    )
+)
+async def get_vpc_address_prefix(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_vpc_address_prefix(
+        arguments['vpc_id'], arguments['address_prefix_id'], arguments['region'])

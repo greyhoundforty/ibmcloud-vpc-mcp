@@ -12,7 +12,7 @@ import ibm_vpc
 from ibm_cloud_sdk_core import ApiException
 from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
 from ibm_cloud_networking_services import DnsSvcsV1, TransitGatewayApisV1
-from ibm_platform_services import GlobalTaggingV1, IamIdentityV1
+from ibm_platform_services import GlobalTaggingV1, IamIdentityV1, ResourceManagerV2
 
 from pagination import fetch_all_pages, next_start_meta
 
@@ -37,6 +37,7 @@ class VPCManager:
         self._tgw_client: Optional[TransitGatewayApisV1] = None
         self._dns_client: Optional[DnsSvcsV1] = None
         self._tagging_client: Optional[GlobalTaggingV1] = None
+        self._resource_manager_client: Optional[ResourceManagerV2] = None
         self._account_id: Optional[str] = None
 
 
@@ -66,6 +67,12 @@ class VPCManager:
                 raise
             self._account_id = response['account_id']
         return self._account_id
+
+    def _get_resource_manager_client(self) -> ResourceManagerV2:
+        """Get or create the (global) Resource Manager client."""
+        if self._resource_manager_client is None:
+            self._resource_manager_client = ResourceManagerV2(authenticator=self.authenticator)
+        return self._resource_manager_client
 
     def _get_tagging_client(self) -> GlobalTaggingV1:
         """Get or create the (global) Global Tagging client."""
@@ -1616,6 +1623,26 @@ class VPCManager:
         more = {'next_offset': next_offset} if next_offset < total else {}
         return {'tags': tags, 'count': len(tags), 'total_count': total, 'tag_type': tag_type, **more}
 
+    async def list_resource_groups(self, name: Optional[str] = None,
+                                   default: Optional[bool] = None) -> Dict[str, Any]:
+        """List the resource groups of the account that owns the API key"""
+        params = {k: v for k, v in {'name': name, 'default': default}.items() if v is not None}
+        try:
+            response = self._get_resource_manager_client().list_resource_groups(**params).get_result()
+        except ApiException as e:
+            logger.error(f"Error listing resource groups: {e}")
+            raise
+        groups = response.get('resources', [])
+        return {'resource_groups': groups, 'count': len(groups)}
+
+    async def get_resource_group(self, resource_group_id: str) -> Dict[str, Any]:
+        """Get one resource group"""
+        try:
+            return self._get_resource_manager_client().get_resource_group(resource_group_id).get_result()
+        except ApiException as e:
+            logger.error(f"Error getting resource group {resource_group_id}: {e}")
+            raise
+
     async def attach_tags(self, resource_crn: str, tags: List[str]) -> Dict[str, Any]:
         """Attach user tags to a resource"""
         return await self._change_tags('attach_tag', resource_crn, tags)
@@ -1908,6 +1935,34 @@ class VPCManager:
     async def get_ssh_key(self, key_id: str, region: str) -> Dict[str, Any]:
         """Get detailed information about an SSH key"""
         return await self._get_resource(region, 'get_key', key_id)
+
+    async def list_region_zones(self, region: str) -> Dict[str, Any]:
+        """List the zones of a region"""
+        return await self._list_resources(region, 'list_region_zones', 'zones', region, paginated=False)
+
+    async def get_region_zone(self, region: str, zone_name: str) -> Dict[str, Any]:
+        """Get one zone of a region"""
+        return await self._get_resource(region, 'get_region_zone', region, zone_name)
+
+    async def list_operating_systems(self, region: str, limit: Optional[int] = None,
+                                     start: Optional[str] = None) -> Dict[str, Any]:
+        """List the operating systems available in a region"""
+        return await self._list_resources(region, 'list_operating_systems', 'operating_systems',
+                                          limit=limit, start=start)
+
+    async def get_operating_system(self, region: str, name: str) -> Dict[str, Any]:
+        """Get one operating system by name"""
+        return await self._get_resource(region, 'get_operating_system', name)
+
+    async def list_vpc_address_prefixes(self, vpc_id: str, region: str, limit: Optional[int] = None,
+                                        start: Optional[str] = None) -> Dict[str, Any]:
+        """List the address prefixes of a VPC"""
+        return await self._list_resources(region, 'list_vpc_address_prefixes', 'address_prefixes', vpc_id,
+                                          limit=limit, start=start)
+
+    async def get_vpc_address_prefix(self, vpc_id: str, address_prefix_id: str, region: str) -> Dict[str, Any]:
+        """Get one address prefix of a VPC"""
+        return await self._get_resource(region, 'get_vpc_address_prefix', vpc_id, address_prefix_id)
 
     async def list_images(self, region: str, visibility: Optional[str] = 'private',
                           name: Optional[str] = None, status: Optional[str] = None,

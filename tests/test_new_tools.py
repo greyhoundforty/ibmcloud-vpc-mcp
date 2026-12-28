@@ -27,6 +27,12 @@ NEW_TOOLS = {
     'list_load_balancer_pool_members': ['load_balancer_id', 'pool_id', 'region'],
     'list_endpoint_gateways': ['region'],
     'get_endpoint_gateway': ['endpoint_gateway_id', 'region'],
+    'list_region_zones': ['region'],
+    'get_region_zone': ['region', 'zone_name'],
+    'list_operating_systems': ['region'],
+    'get_operating_system': ['region', 'name'],
+    'list_vpc_address_prefixes': ['region', 'vpc_id'],
+    'get_vpc_address_prefix': ['region', 'vpc_id', 'address_prefix_id'],
 }
 
 
@@ -171,3 +177,56 @@ class TestEndpointGatewayTools:
 
         with pytest.raises(ApiException):
             await vpc_manager.get_endpoint_gateway('missing', 'us-east')
+
+
+class TestRegionReferenceTools:
+    @pytest.mark.asyncio
+    async def test_list_region_zones_passes_region_name_and_sends_no_paging(self, vpc_manager, service):
+        service.list_region_zones.return_value = result_of({'zones': [{'name': 'us-east-1'}, {'name': 'us-east-2'}]})
+
+        result = await vpc_manager.list_region_zones('us-east')
+
+        service.list_region_zones.assert_called_once_with('us-east')
+        assert [z['name'] for z in result['zones']] == ['us-east-1', 'us-east-2']
+        assert result['count'] == 2 and result['region'] == 'us-east'
+
+    @pytest.mark.asyncio
+    async def test_get_region_zone_and_operating_system(self, vpc_manager, service):
+        service.get_region_zone.return_value = result_of({'name': 'us-east-1'})
+        service.get_operating_system.return_value = result_of({'name': 'ubuntu-24-04-amd64'})
+
+        zone = await vpc_manager.get_region_zone('us-east', 'us-east-1')
+        os_ = await vpc_manager.get_operating_system('us-east', 'ubuntu-24-04-amd64')
+
+        service.get_region_zone.assert_called_once_with('us-east', 'us-east-1')
+        service.get_operating_system.assert_called_once_with('ubuntu-24-04-amd64')
+        assert zone['region'] == 'us-east' and os_['name'] == 'ubuntu-24-04-amd64'
+
+    @pytest.mark.asyncio
+    async def test_list_operating_systems_fetches_all_pages(self, vpc_manager, service):
+        first = {'operating_systems': [{'name': 'a'}], 'next': {'href': 'https://x/v1/operating_systems?start=p2'}}
+        service.list_operating_systems.side_effect = [result_of(first), result_of({'operating_systems': [{'name': 'b'}]})]
+
+        result = await vpc_manager.list_operating_systems('us-east')
+
+        assert [o['name'] for o in result['operating_systems']] == ['a', 'b']
+        assert service.list_operating_systems.call_args_list[1].kwargs['start'] == 'p2'
+
+    @pytest.mark.asyncio
+    async def test_list_vpc_address_prefixes_single_page_reports_next_start(self, vpc_manager, service):
+        body = {'address_prefixes': [{'id': 'ap1'}], 'next': {'href': 'https://x/v1/vpcs/vpc-1/address_prefixes?start=p2'}}
+        service.list_vpc_address_prefixes.return_value = result_of(body)
+
+        result = await vpc_manager.list_vpc_address_prefixes('vpc-1', 'us-east', limit=1)
+
+        service.list_vpc_address_prefixes.assert_called_once_with('vpc-1', limit=1)
+        assert result['next_start'] == 'p2' and result['address_prefixes'][0]['region'] == 'us-east'
+
+    @pytest.mark.asyncio
+    async def test_get_vpc_address_prefix(self, vpc_manager, service):
+        service.get_vpc_address_prefix.return_value = result_of({'id': 'ap1', 'cidr': '10.0.0.0/18'})
+
+        result = await vpc_manager.get_vpc_address_prefix('vpc-1', 'ap1', 'us-east')
+
+        service.get_vpc_address_prefix.assert_called_once_with('vpc-1', 'ap1')
+        assert result['cidr'] == '10.0.0.0/18'

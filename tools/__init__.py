@@ -2,6 +2,7 @@
 
 from . import (  # noqa: F401  (imported for registration side effects)
     core,
+    account,
     security,
     networking,
     storage,
