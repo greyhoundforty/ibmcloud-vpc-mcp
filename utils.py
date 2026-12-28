@@ -606,6 +606,17 @@ class VPCManager:
                 'region': region
             }
     
+    async def list_routing_table_routes(self, vpc_id: str, routing_table_id: str, region: str,
+                                        limit: Optional[int] = None, start: Optional[str] = None) -> Dict[str, Any]:
+        """List the routes of a routing table"""
+        return await self._list_resources(region, 'list_vpc_routing_table_routes', 'routes', vpc_id,
+                                          routing_table_id, limit=limit, start=start)
+
+    async def get_routing_table_route(self, vpc_id: str, routing_table_id: str, route_id: str,
+                                      region: str) -> Dict[str, Any]:
+        """Get one route of a routing table"""
+        return await self._get_resource(region, 'get_vpc_routing_table_route', vpc_id, routing_table_id, route_id)
+
     async def find_routing_table_by_name(self, region: str, vpc_id: str, name: str) -> Dict[str, Any]:
         """Find a routing table by name and return its UUID and details"""
         try:

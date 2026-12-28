@@ -414,3 +414,50 @@ async def list_endpoint_gateways(ctx: ToolContext, arguments: Dict[str, Any]):
 )
 async def get_endpoint_gateway(ctx: ToolContext, arguments: Dict[str, Any]):
     return await ctx.vpc_manager.get_endpoint_gateway(arguments['endpoint_gateway_id'], arguments['region'])
+
+
+def _route_schema(properties: Dict[str, Any], required: list, paged: bool = False) -> Dict[str, Any]:
+    properties = {
+        "vpc_id": {"type": "string", "description": "VPC ID"},
+        "routing_table_id": {"type": "string", "description": "Routing table ID"},
+        **properties,
+        "region": {"type": "string", "description": "Region name"},
+    }
+    if paged:
+        properties["limit"] = {
+            "type": "integer",
+            "description": "Maximum number of results per page (optional; omit to return all results)"
+        }
+        properties["start"] = {
+            "type": "string",
+            "description": "Pagination start token from a previous next_start (optional)"
+        }
+    return {"type": "object", "properties": properties, "required": ["vpc_id", "routing_table_id", *required, "region"]}
+
+
+@register(
+    Tool(
+        name="list_routing_table_routes",
+        description=(
+            "List the routes of a routing table (destination, action, next hop, zone). "
+            "The default routing table of a VPC is found with list_routing_tables."
+        ),
+        input_schema=_route_schema({}, [], paged=True),
+    )
+)
+async def list_routing_table_routes(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_routing_table_routes(
+        arguments['vpc_id'], arguments['routing_table_id'], arguments['region'],
+        arguments.get('limit'), arguments.get('start'))
+
+
+@register(
+    Tool(
+        name="get_routing_table_route",
+        description="Get one route of a routing table",
+        input_schema=_route_schema({"route_id": {"type": "string", "description": "Route ID"}}, ["route_id"]),
+    )
+)
+async def get_routing_table_route(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_routing_table_route(
+        arguments['vpc_id'], arguments['routing_table_id'], arguments['route_id'], arguments['region'])

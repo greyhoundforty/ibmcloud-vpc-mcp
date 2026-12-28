@@ -39,6 +39,8 @@ NEW_TOOLS = {
     'list_vpn_gateway_connection_peer_cidrs': ['vpn_gateway_id', 'connection_id', 'region'],
     'list_ike_policy_connections': ['ike_policy_id', 'region'],
     'list_ipsec_policy_connections': ['ipsec_policy_id', 'region'],
+    'list_routing_table_routes': ['vpc_id', 'routing_table_id', 'region'],
+    'get_routing_table_route': ['vpc_id', 'routing_table_id', 'route_id', 'region'],
 }
 
 
@@ -291,3 +293,36 @@ class TestVpnConnectionTools:
 
         assert [c['id'] for c in result['connections']] == ['c1', 'c2']
         assert getattr(service, sdk_method).call_args_list[1].kwargs['start'] == 'p2'
+
+
+class TestRoutingTableRouteTools:
+    @pytest.mark.asyncio
+    async def test_list_routes_fetches_all_pages_for_the_table(self, vpc_manager, service):
+        first = {'routes': [{'id': 'r1'}], 'next': {'href': 'https://x/v1/vpcs/vpc-1/routing_tables/rt-1/routes?start=p2'}}
+        service.list_vpc_routing_table_routes.side_effect = [result_of(first), result_of({'routes': [{'id': 'r2'}]})]
+
+        result = await vpc_manager.list_routing_table_routes('vpc-1', 'rt-1', 'us-east')
+
+        calls = service.list_vpc_routing_table_routes.call_args_list
+        assert calls[0].args == ('vpc-1', 'rt-1') and calls[1].kwargs['start'] == 'p2'
+        assert [r['id'] for r in result['routes']] == ['r1', 'r2']
+        assert result['routes'][0]['region'] == 'us-east'
+
+    @pytest.mark.asyncio
+    async def test_list_routes_single_page_reports_next_start(self, vpc_manager, service):
+        body = {'routes': [{'id': 'r1'}], 'next': {'href': 'https://x/v1/routes?start=p2'}}
+        service.list_vpc_routing_table_routes.return_value = result_of(body)
+
+        result = await vpc_manager.list_routing_table_routes('vpc-1', 'rt-1', 'us-east', limit=1)
+
+        service.list_vpc_routing_table_routes.assert_called_once_with('vpc-1', 'rt-1', limit=1)
+        assert result['next_start'] == 'p2'
+
+    @pytest.mark.asyncio
+    async def test_get_route(self, vpc_manager, service):
+        service.get_vpc_routing_table_route.return_value = result_of({'id': 'r1', 'destination': '10.0.0.0/8'})
+
+        result = await vpc_manager.get_routing_table_route('vpc-1', 'rt-1', 'r1', 'us-east')
+
+        service.get_vpc_routing_table_route.assert_called_once_with('vpc-1', 'rt-1', 'r1')
+        assert result['destination'] == '10.0.0.0/8' and result['region'] == 'us-east'
