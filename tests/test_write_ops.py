@@ -17,9 +17,12 @@ WRITE_TOOLS = INSTANCE_TOOLS + [
     'attach_tags', 'detach_tags', 'create_floating_ip', 'delete_floating_ip',
     'create_security_group_rule', 'delete_security_group_rule',
     'create_snapshot', 'update_snapshot', 'delete_snapshot', 'create_snapshot_clone',
-    'delete_snapshot_clone', 'create_volume_from_snapshot']
+    'delete_snapshot_clone', 'create_volume_from_snapshot',
+    'expand_volume', 'update_volume_performance', 'attach_volume', 'detach_volume',
+    'create_share_mount_target', 'delete_share_mount_target', 'create_share_snapshot', 'delete_share_snapshot']
 DESTRUCTIVE = ['stop_instance', 'reboot_instance', 'delete_instance', 'detach_tags',
-               'delete_floating_ip', 'delete_security_group_rule', 'delete_snapshot', 'delete_snapshot_clone']
+               'delete_floating_ip', 'delete_security_group_rule', 'delete_snapshot', 'delete_snapshot_clone',
+               'detach_volume', 'delete_share_mount_target', 'delete_share_snapshot']
 ARGS = {'instance_id': 'i-1', 'region': 'us-south'}
 
 

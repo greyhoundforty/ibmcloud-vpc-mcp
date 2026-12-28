@@ -13,6 +13,7 @@ from . import (  # noqa: F401  (imported for registration side effects)
     dns,
     storage_detail,
     write_ops,
+    write_storage,
 )
 from .registry import RawContent, ToolContext, call_tool, list_tools, validate_arguments
 

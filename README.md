@@ -138,11 +138,11 @@ Call `resources/read` with that URI to retrieve freshly-generated HTML without c
 | `IBMCLOUD_API_KEY` | IBM Cloud API key with VPC permissions | ✅ |
 | `LOG_LEVEL` | Logging level (INFO, DEBUG, ERROR) | ❌ |
 | `PYTHONUNBUFFERED` | Unbuffered Python output | ❌ |
-| `VPC_MCP_ALLOW_WRITE` | Set to `true` to enable the write tools (`start_instance`, `stop_instance`, `reboot_instance`, `delete_instance`, `attach_tags`, `detach_tags`, `create_floating_ip`, `delete_floating_ip`, `create_security_group_rule`, `delete_security_group_rule`, `create_snapshot`, `update_snapshot`, `delete_snapshot`, `create_snapshot_clone`, `delete_snapshot_clone`, `create_volume_from_snapshot`). Off by default: the server is read-only and does not list them | ❌ |
+| `VPC_MCP_ALLOW_WRITE` | Set to `true` to enable the write tools (`start_instance`, `stop_instance`, `reboot_instance`, `delete_instance`, `attach_tags`, `detach_tags`, `create_floating_ip`, `delete_floating_ip`, `create_security_group_rule`, `delete_security_group_rule`, `create_snapshot`, `update_snapshot`, `delete_snapshot`, `create_snapshot_clone`, `delete_snapshot_clone`, `create_volume_from_snapshot`, `expand_volume`, `update_volume_performance`, `attach_volume`, `detach_volume`, `create_share_mount_target`, `delete_share_mount_target`, `create_share_snapshot`, `delete_share_snapshot`). Off by default: the server is read-only and does not list them | ❌ |
 
 ### Write operations
 
-Write tools are annotated `readOnlyHint: false` (`destructiveHint: true` for stop, reboot, detach and delete tools, including snapshot and clone deletes). Each one only previews the change unless you pass `confirm: true` (delete previews show the resource that would be removed, inbound rules open to `0.0.0.0/0` carry a warning, and deleting a snapshot whose source volume is gone warns that it may be the last copy); `dry_run: true` forces a preview even when `confirm` is true.
+Write tools are annotated `readOnlyHint: false` (`destructiveHint: true` for stop, reboot, detach and delete tools, including snapshot, clone, mount target and detach). Each one only previews the change unless you pass `confirm: true` (delete previews show the resource that would be removed, inbound rules open to `0.0.0.0/0` carry a warning, and deleting a snapshot whose source volume is gone warns that it may be the last copy; volume resizes, attaches across zones and mount target settings the API would reject fail before any request is sent); `dry_run: true` forces a preview even when `confirm` is true.
 
 ### IBM Cloud API Key Setup
 

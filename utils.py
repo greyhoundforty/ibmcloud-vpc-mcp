@@ -1675,6 +1675,88 @@ class VPCManager:
             logger.error(f"Error deleting clone of snapshot {snapshot_id} in {zone_name}, region {region}: {e}")
             raise
 
+    async def get_share(self, share_id: str, region: str) -> Dict[str, Any]:
+        """Get a file share (raw API response)"""
+        return await self._get_resource(region, 'get_share', share_id)
+
+    async def get_instance_volume_attachment(self, instance_id: str, attachment_id: str,
+                                             region: str) -> Dict[str, Any]:
+        """Get a volume attachment of an instance"""
+        return await self._get_resource(region, 'get_instance_volume_attachment', instance_id, attachment_id)
+
+    async def update_volume(self, volume_id: str, region: str, patch: Dict[str, Any]) -> Dict[str, Any]:
+        """Update a volume (patch may hold capacity, iops, profile, name or user_tags)"""
+        try:
+            response = self._get_vpc_client(region).update_volume(volume_id, patch).get_result()
+        except ApiException as e:
+            logger.error(f"Error updating volume {volume_id} in region {region}: {e}")
+            raise
+        response['region'] = region
+        return response
+
+    async def create_instance_volume_attachment(self, instance_id: str, region: str, volume_id: str,
+                                                name: Optional[str] = None,
+                                                delete_volume_on_instance_delete: Optional[bool] = None
+                                                ) -> Dict[str, Any]:
+        """Attach an existing volume to an instance"""
+        kwargs = {k: v for k, v in (('name', name),
+                                    ('delete_volume_on_instance_delete', delete_volume_on_instance_delete))
+                  if v is not None}
+        try:
+            response = self._get_vpc_client(region).create_instance_volume_attachment(
+                instance_id, {'id': volume_id}, **kwargs).get_result()
+        except ApiException as e:
+            logger.error(f"Error attaching volume {volume_id} to instance {instance_id}, region {region}: {e}")
+            raise
+        response['region'] = region
+        return response
+
+    async def delete_instance_volume_attachment(self, instance_id: str, attachment_id: str, region: str) -> None:
+        """Detach a volume from an instance"""
+        try:
+            self._get_vpc_client(region).delete_instance_volume_attachment(instance_id, attachment_id)
+        except ApiException as e:
+            logger.error(f"Error detaching {attachment_id} from instance {instance_id}, region {region}: {e}")
+            raise
+
+    async def create_share_mount_target(self, share_id: str, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a mount target for a file share from a prototype"""
+        try:
+            response = self._get_vpc_client(region).create_share_mount_target(share_id, prototype).get_result()
+        except ApiException as e:
+            logger.error(f"Error creating mount target for share {share_id}, region {region}: {e}")
+            raise
+        response['region'] = region
+        return response
+
+    async def delete_share_mount_target(self, share_id: str, mount_target_id: str, region: str) -> None:
+        """Delete a mount target of a file share"""
+        try:
+            self._get_vpc_client(region).delete_share_mount_target(share_id, mount_target_id)
+        except ApiException as e:
+            logger.error(f"Error deleting mount target {mount_target_id} of share {share_id}, region {region}: {e}")
+            raise
+
+    async def create_share_snapshot(self, share_id: str, region: str, name: Optional[str] = None,
+                                    user_tags: Optional[List[str]] = None) -> Dict[str, Any]:
+        """Create a snapshot of a file share"""
+        kwargs = {k: v for k, v in (('name', name), ('user_tags', user_tags)) if v}
+        try:
+            response = self._get_vpc_client(region).create_share_snapshot(share_id, **kwargs).get_result()
+        except ApiException as e:
+            logger.error(f"Error creating snapshot of share {share_id}, region {region}: {e}")
+            raise
+        response['region'] = region
+        return response
+
+    async def delete_share_snapshot(self, share_id: str, snapshot_id: str, region: str) -> None:
+        """Delete a snapshot of a file share"""
+        try:
+            self._get_vpc_client(region).delete_share_snapshot(share_id, snapshot_id)
+        except ApiException as e:
+            logger.error(f"Error deleting snapshot {snapshot_id} of share {share_id}, region {region}: {e}")
+            raise
+
     async def list_instance_network_interfaces(self, instance_id: str, region: str) -> Dict[str, Any]:
         """List network interfaces of an instance"""
         result = await self._list_resources(
