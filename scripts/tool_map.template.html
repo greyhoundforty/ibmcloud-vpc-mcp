@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IBM Cloud VPC MCP: tools by CRUD operation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+  :root { --bg: #f4f4f4; --panel: #fff; --line: #e0e0e0; --text: #161616; --muted: #6f6f6f; --delete: #da1e28; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.4 "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 20px 28px 12px; }
+  h1 { margin: 0 0 4px; font-size: 22px; font-weight: 500; }
+  header p { margin: 0; color: var(--muted); }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; padding: 0 28px 14px; }
+  .tabs button, .modes button { font: inherit; border: 1px solid var(--line); background: var(--panel);
+         padding: 6px 14px; cursor: pointer; color: var(--text); }
+  .tabs button:first-child, .modes button:first-child { border-radius: 4px 0 0 4px; }
+  .tabs button:last-child, .modes button:last-child { border-radius: 0 4px 4px 0; }
+  .tabs button.on, .modes button.on { background: #161616; color: #fff; border-color: #161616; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-left: auto; color: var(--muted); font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .legend i.dash { background: #fff; border: 1.5px dashed #525252; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 0 28px 28px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+  #stage { overflow: auto; padding: 8px; }
+  aside { padding: 16px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  aside h2 { margin: 0 0 2px; font-size: 16px; font-weight: 500; word-break: break-word; }
+  aside .sub { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  aside ul { list-style: none; margin: 0; padding: 0; }
+  aside li { padding: 8px 0; border-top: 1px solid var(--line); }
+  aside li code { font: 12px "IBM Plex Mono", Menlo, monospace; font-weight: 600; word-break: break-all; }
+  aside li p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .tag { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 8px; color: #fff; margin-left: 6px;
+         vertical-align: middle; text-transform: uppercase; letter-spacing: .3px; }
+  .tag.write { background: #525252; } .tag.destructive { background: var(--delete); }
+  .hint { color: var(--muted); }
+  text { font-family: inherit; }
+  .rowlabel { font-size: 12px; }
+  .domlabel { font-size: 11px; font-weight: 600; fill: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .colhead { font-size: 12px; font-weight: 500; }
+  .cell { cursor: pointer; } .cell:hover circle { stroke: #161616; stroke-width: 2; }
+  .stats { padding: 0 28px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IBM Cloud VPC MCP server: tools by CRUD operation</h1>
+  <p id="summary"></p>
+</header>
+<div class="bar">
+  <div class="tabs" id="tabs"></div>
+  <div class="modes" id="modes"></div>
+  <div class="legend" id="legend"></div>
+</div>
+<div class="stats"><svg id="stats" width="100%" height="46"></svg></div>
+<main>
+  <div class="card" id="stage"></div>
+  <aside class="card" id="detail"></aside>
+</main>
+
+<script>
+const DATA = __DATA__;
+
+const OPS = [
+  { key: "create",  label: "Create",  group: "Create", color: "#24a148" },
+  { key: "list",    label: "List",    group: "Read",   color: "#0f62fe" },
+  { key: "get",     label: "Get",     group: "Read",   color: "#78a9ff" },
+  { key: "analyze", label: "Analyze", group: "Read",   color: "#8a3ffc" },
+  { key: "update",  label: "Update",  group: "Update", color: "#ff832b" },
+  { key: "delete",  label: "Delete",  group: "Delete", color: "#da1e28" },
+];
+const opColor = Object.fromEntries(OPS.map(o => [o.key, o.color]));
+const opLabel = Object.fromEntries(OPS.map(o => [o.key, o.label]));
+
+const state = { view: "matrix", mode: "all" };
+const allTools = DATA.tools;
+const visibleTools = () => allTools.filter(t => state.mode === "all" || (state.mode === "write") === t.write);
+
+// ---------- chrome ----------
+d3.select("#summary").text(
+  `${allTools.length} tools: ${allTools.filter(t => !t.write).length} read-only, ` +
+  `${allTools.filter(t => t.write).length} write (listed only when VPC_MCP_ALLOW_WRITE=1).`);
+
+d3.select("#legend").selectAll("span").data([
+  ...OPS.map(o => ({ label: o.label, color: o.color })), { label: "dashed = write tool", dash: true },
+]).join("span").html(d => d.dash ? `<i class="dash"></i>${d.label}` : `<i style="background:${d.color}"></i>${d.label}`);
+
+function buttons(sel, items, key) {
+  const b = d3.select(sel).selectAll("button").data(items).join("button")
+    .text(d => d.label).on("click", (e, d) => { state[key] = d.id; render(); });
+  return () => b.classed("on", d => d.id === state[key]);
+}
+const syncTabs = buttons("#tabs", [{ id: "matrix", label: "CRUD matrix" }, { id: "sunburst", label: "Sunburst" }], "view");
+const syncModes = buttons("#modes", [{ id: "all", label: "All tools" }, { id: "read", label: "Read-only" }, { id: "write", label: "Write" }], "mode");
+
+// ---------- stats strip ----------
+function drawStats() {
+  const svg = d3.select("#stats"); svg.selectAll("*").remove();
+  const w = svg.node().clientWidth || 900;
+  const counts = OPS.map(o => ({ ...o, n: visibleTools().filter(t => t.op === o.key).length }));
+  const total = d3.sum(counts, d => d.n) || 1;
+  const x = d3.scaleLinear([0, total], [0, w]);
+  let acc = 0;
+  const g = svg.selectAll("g").data(counts).join("g").attr("transform", d => { const t = `translate(${x(acc)},0)`; acc += d.n; return t; });
+  g.append("rect").attr("width", d => Math.max(0, x(d.n) - 2)).attr("height", 18).attr("rx", 2).attr("fill", d => d.color);
+  g.append("text").attr("y", 36).attr("font-size", 12).text(d => d.n ? `${d.label} ${d.n}` : "");
+}
+
+// ---------- detail panel ----------
+function showDetail(title, subtitle, list) {
+  const el = d3.select("#detail"); el.html("");
+  el.append("h2").text(title);
+  el.append("div").attr("class", "sub").text(subtitle);
+  if (!list.length) { el.append("div").attr("class", "hint").text("No tools."); return; }
+  const li = el.append("ul").selectAll("li").data(list).join("li");
+  li.append("div").html(t =>
+    `<code>${t.name}</code>` + (t.write ? `<span class="tag write">write</span>` : "") +
+    (t.destructive ? `<span class="tag destructive">destructive</span>` : ""));
+  li.append("p").text(t => t.desc);
+}
+function showHint() {
+  d3.select("#detail").html(`<h2>Details</h2><div class="sub">Select a cell, row, or slice to list its tools.</div>`);
+}
+function select(resource, op) {
+  const list = visibleTools().filter(t => t.resource === resource && (!op || t.op === op));
+  showDetail(resource.replace(/_/g, " "), op ? `${opLabel[op]} · ${list.length} tools` : `All operations · ${list.length} tools`, list);
+}
+
+// ---------- matrix ----------
+function drawMatrix() {
+  const tools = visibleTools();
+  const domains = [...new Set(allTools.map(t => t.domain))];
+  const rows = [];
+  for (const d of domains) {
+    const res = [...new Set(tools.filter(t => t.domain === d).map(t => t.resource))].sort();
+    res.forEach((r, i) => rows.push({ domain: d, resource: r, first: i === 0 }));
+  }
+  const cell = d3.rollup(tools, v => v, t => t.resource, t => t.op);
+  const m = { top: 78, left: 340 }, rowH = 28, colW = 74;
+  const W = m.left + colW * OPS.length + 20, H = m.top + rowH * rows.length + 16;
+  const svg = d3.create("svg").attr("width", W).attr("height", H);
+
+  const x = d3.scaleBand(OPS.map(o => o.key), [m.left, m.left + colW * OPS.length]);
+  svg.append("g").selectAll("g").data(d3.groups(OPS, o => o.group)).join("g").each(function ([name, ops]) {
+    const x0 = x(ops[0].key) + 6, x1 = x(ops[ops.length - 1].key) + colW - 6;
+    d3.select(this).append("text").attr("x", (x0 + x1) / 2).attr("y", 18).attr("text-anchor", "middle")
+      .attr("font-weight", 600).attr("font-size", 13).text(name);
+    d3.select(this).append("line").attr("x1", x0).attr("x2", x1).attr("y1", 26).attr("y2", 26).attr("stroke", "#8d8d8d");
+  });
+  svg.append("g").selectAll("text").data(OPS).join("text").attr("class", "colhead")
+    .attr("x", o => x(o.key) + colW / 2).attr("y", 50).attr("text-anchor", "middle").text(o => o.label);
+
+  const rg = svg.append("g").selectAll("g").data(rows).join("g")
+    .attr("transform", (d, i) => `translate(0,${m.top + i * rowH})`);
+  rg.append("rect").attr("width", W).attr("height", rowH).attr("fill", (d, i) => i % 2 ? "#f8f8f8" : "#fff");
+  rg.filter(d => d.first).append("line").attr("x2", W).attr("stroke", "#c6c6c6");
+  rg.filter(d => d.first).append("text").attr("class", "domlabel").attr("x", 10).attr("y", 18).text(d => d.domain.replace(/_/g, " "));
+  rg.append("text").attr("class", "rowlabel").attr("x", 134).attr("y", 18).text(d => d.resource)
+    .style("cursor", "pointer").on("click", (e, d) => select(d.resource));
+
+  const r = d3.scaleSqrt([0, 6], [0, 11]);
+  const cells = rg.selectAll("g.cell")
+    .data(d => OPS.map(o => ({ resource: d.resource, op: o.key, tools: cell.get(d.resource)?.get(o.key) || [] })))
+    .join("g").attr("class", "cell").attr("transform", c => `translate(${x(c.op) + colW / 2},${rowH / 2})`)
+    .on("click", (e, c) => c.tools.length && select(c.resource, c.op));
+  cells.append("circle").attr("r", c => c.tools.length ? Math.max(8, r(c.tools.length) + 6) : 2.5)
+    .attr("fill", c => c.tools.length ? opColor[c.op] : "#c6c6c6")
+    .attr("stroke", c => c.tools.length && c.tools.every(t => t.write) ? "#161616" : "none")
+    .attr("stroke-dasharray", "3 2").attr("stroke-width", 1.5);
+  cells.filter(c => c.tools.length).append("text").attr("text-anchor", "middle").attr("dy", "0.35em")
+    .attr("fill", "#fff").attr("font-size", 11).attr("font-weight", 600).attr("pointer-events", "none")
+    .text(c => c.tools.length);
+  cells.append("title").text(c => c.tools.map(t => t.name).join("\n"));
+  return svg.node();
+}
+
+// ---------- sunburst ----------
+function drawSunburst() {
+  const tools = visibleTools();
+  const opOrder = Object.fromEntries(OPS.map((o, i) => [o.key, i]));
+  const tree = { name: "VPC MCP", children: d3.groups(tools, t => t.domain).map(([dom, ts]) => ({
+    name: dom, children: d3.groups(ts, t => t.resource).map(([res, rs]) => ({
+      name: res, children: rs.slice().sort((a, b) => opOrder[a.op] - opOrder[b.op] || a.name.localeCompare(b.name))
+        .map(t => ({ name: t.name, tool: t, value: 1 })) })) })) };
+
+  const width = 720, radius = width / 6;
+  const root = d3.hierarchy(tree).sum(d => d.value || 0);
+  d3.partition().size([2 * Math.PI, root.height + 1])(root);
+  root.each(d => d.current = d);
+  const domainColor = d3.scaleOrdinal(d3.schemeTableau10).domain(tree.children.map(c => c.name));
+  const fill = d => d.data.tool ? opColor[d.data.tool.op] : domainColor(d.ancestors().find(a => a.depth === 1).data.name);
+
+  const arc = d3.arc().startAngle(d => d.x0).endAngle(d => d.x1)
+    .padAngle(d => Math.min((d.x1 - d.x0) / 2, 0.004)).padRadius(radius * 1.5)
+    .innerRadius(d => d.y0 * radius).outerRadius(d => Math.max(d.y0 * radius, d.y1 * radius - 1));
+  const visible = d => d.y1 <= 4 && d.y0 >= 1 && d.x1 > d.x0;
+  const labelVisible = (p, d) => !!d.children && p.y1 <= 4 && p.y0 >= 1 && (p.y1 - p.y0) * (p.x1 - p.x0) > 0.03;
+  const opacity = (p, d) => visible(p) ? (d.children ? 0.55 : 0.95) : 0;
+  const strokeOpacity = (p, d) => visible(p) && d.data.tool && d.data.tool.write ? 1 : 0;
+
+  const svg = d3.create("svg").attr("viewBox", [-width / 2, -width / 2, width, width])
+    .attr("width", "100%").style("max-width", width + "px");
+  const g = svg.append("g");
+  const path = g.append("g").selectAll("path").data(root.descendants().slice(1)).join("path")
+    .attr("fill", fill).attr("fill-opacity", d => opacity(d.current, d))
+    .attr("pointer-events", d => visible(d.current) ? "auto" : "none")
+    .attr("stroke", "#161616").attr("stroke-dasharray", "3 2").attr("stroke-opacity", d => strokeOpacity(d.current, d))
+    .attr("d", d => arc(d.current)).style("cursor", "pointer")
+    .on("mouseenter", (e, d) => hover(d))
+    .on("click", (e, d) => d.children ? zoom(d) : hover(d));
+
+  const label = g.append("g").attr("pointer-events", "none").attr("text-anchor", "middle").style("user-select", "none")
+    .selectAll("text").data(root.descendants().slice(1)).join("text")
+    .attr("dy", "0.35em").attr("font-size", 11).attr("fill-opacity", d => +labelVisible(d.current, d))
+    .attr("transform", d => labelTransform(d.current)).text(d => d.data.name.replace(/_/g, " "));
+
+  const center = g.append("circle").datum(root).attr("r", radius).attr("fill", "none")
+    .attr("pointer-events", "all").style("cursor", "pointer").on("click", (e, d) => zoom(d));
+  const centerText = g.append("text").attr("text-anchor", "middle").attr("pointer-events", "none");
+  centerText.append("tspan").attr("class", "ctitle").attr("font-size", 15).attr("font-weight", 600).attr("x", 0).attr("dy", "-0.2em");
+  centerText.append("tspan").attr("class", "csub").attr("font-size", 12).attr("fill", "#6f6f6f").attr("x", 0).attr("dy", "1.4em");
+  setCenter(root);
+
+  function setCenter(p) {
+    centerText.select(".ctitle").text(p.data.name.replace(/_/g, " "));
+    centerText.select(".csub").text(`${p.value} tools${p.parent ? " · click to go up" : ""}`);
+  }
+  function labelTransform(d) {
+    const x = (d.x0 + d.x1) / 2 * 180 / Math.PI, y = (d.y0 + d.y1) / 2 * radius;
+    return `rotate(${x - 90}) translate(${y},0) rotate(${x < 180 ? 0 : 180})`;
+  }
+  function hover(d) {
+    if (d.data.tool) {
+      const t = d.data.tool;
+      showDetail(t.name, `${t.domain} › ${t.resource} · ${opLabel[t.op]}`, [t]);
+    } else showDetail(d.data.name.replace(/_/g, " "), `${d.value} tools`, d.leaves().map(l => l.data.tool));
+  }
+  function zoom(p) {
+    center.datum(p.parent || root);
+    setCenter(p); hover(p);
+    root.each(d => d.target = {
+      x0: Math.max(0, Math.min(1, (d.x0 - p.x0) / (p.x1 - p.x0))) * 2 * Math.PI,
+      x1: Math.max(0, Math.min(1, (d.x1 - p.x0) / (p.x1 - p.x0))) * 2 * Math.PI,
+      y0: Math.max(0, d.y0 - p.depth), y1: Math.max(0, d.y1 - p.depth),
+    });
+    const t = g.transition().duration(650);
+    path.transition(t).tween("data", d => { const i = d3.interpolate(d.current, d.target); return s => { d.current = i(s); }; })
+      .attr("fill-opacity", d => opacity(d.target, d)).attr("stroke-opacity", d => strokeOpacity(d.target, d))
+      .attr("pointer-events", d => visible(d.target) ? "auto" : "none")
+      .attrTween("d", d => () => arc(d.current));
+    label.transition(t).attr("fill-opacity", d => +labelVisible(d.target, d))
+      .attrTween("transform", d => () => labelTransform(d.current));
+  }
+  return svg.node();
+}
+
+// ---------- render ----------
+function render() {
+  syncTabs(); syncModes(); drawStats();
+  const stage = d3.select("#stage"); stage.html("");
+  stage.node().appendChild(state.view === "matrix" ? drawMatrix() : drawSunburst());
+  showHint();
+}
+window.addEventListener("resize", drawStats);
+render();
+</script>
+</body>
+</html>

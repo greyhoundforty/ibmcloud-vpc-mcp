@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IBM Cloud VPC MCP: tools by CRUD operation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+  :root { --bg: #f4f4f4; --panel: #fff; --line: #e0e0e0; --text: #161616; --muted: #6f6f6f; --delete: #da1e28; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.4 "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 20px 28px 12px; }
+  h1 { margin: 0 0 4px; font-size: 22px; font-weight: 500; }
+  header p { margin: 0; color: var(--muted); }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; padding: 0 28px 14px; }
+  .tabs button, .modes button { font: inherit; border: 1px solid var(--line); background: var(--panel);
+         padding: 6px 14px; cursor: pointer; color: var(--text); }
+  .tabs button:first-child, .modes button:first-child { border-radius: 4px 0 0 4px; }
+  .tabs button:last-child, .modes button:last-child { border-radius: 0 4px 4px 0; }
+  .tabs button.on, .modes button.on { background: #161616; color: #fff; border-color: #161616; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-left: auto; color: var(--muted); font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .legend i.dash { background: #fff; border: 1.5px dashed #525252; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 0 28px 28px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+  #stage { overflow: auto; padding: 8px; }
+  aside { padding: 16px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  aside h2 { margin: 0 0 2px; font-size: 16px; font-weight: 500; word-break: break-word; }
+  aside .sub { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  aside ul { list-style: none; margin: 0; padding: 0; }
+  aside li { padding: 8px 0; border-top: 1px solid var(--line); }
+  aside li code { font: 12px "IBM Plex Mono", Menlo, monospace; font-weight: 600; word-break: break-all; }
+  aside li p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .tag { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 8px; color: #fff; margin-left: 6px;
+         vertical-align: middle; text-transform: uppercase; letter-spacing: .3px; }
+  .tag.write { background: #525252; } .tag.destructive { background: var(--delete); }
+  .hint { color: var(--muted); }
+  text { font-family: inherit; }
+  .rowlabel { font-size: 12px; }
+  .domlabel { font-size: 11px; font-weight: 600; fill: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .colhead { font-size: 12px; font-weight: 500; }
+  .cell { cursor: pointer; } .cell:hover circle { stroke: #161616; stroke-width: 2; }
+  .stats { padding: 0 28px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IBM Cloud VPC MCP server: tools by CRUD operation</h1>
+  <p id="summary"></p>
+</header>
+<div class="bar">
+  <div class="tabs" id="tabs"></div>
+  <div class="modes" id="modes"></div>
+  <div class="legend" id="legend"></div>
+</div>
+<div class="stats"><svg id="stats" width="100%" height="46"></svg></div>
+<main>
+  <div class="card" id="stage"></div>
+  <aside class="card" id="detail"></aside>
+</main>
+
+<script>
+const DATA = {"tools": [{"name": "list_regions", "module": "core", "verb": "list", "op": "list", "resource": "region", "write": false, "destructive": false, "desc": "List all available IBM Cloud VPC regions", "domain": "core"}, {"name": "list_vpcs", "module": "core", "verb": "list", "op": "list", "resource": "vpc", "write": false, "destructive": false, "desc": "List VPCs in account or specific region", "domain": "core"}, {"name": "get_vpc", "module": "core", "verb": "get", "op": "get", "resource": "vpc", "write": false, "destructive": false, "desc": "Get details of a specific VPC", "domain": "core"}, {"name": "list_subnets", "module": "core", "verb": "list", "op": "list", "resource": "subnet", "write": false, "destructive": false, "desc": "List subnets in a VPC or region", "domain": "core"}, {"name": "list_instances", "module": "core", "verb": "list", "op": "list", "resource": "instance", "write": false, "destructive": false, "desc": "List compute instances", "domain": "core"}, {"name": "list_instance_profiles", "module": "core", "verb": "list", "op": "list", "resource": "instance_profile", "write": false, "destructive": false, "desc": "List available instance profiles", "domain": "core"}, {"name": "list_public_gateways", "module": "core", "verb": "list", "op": "list", "resource": "public_gateway", "write": false, "destructive": false, "desc": "List public gateways", "domain": "core"}, {"name": "list_floating_ips", "module": "core", "verb": "list", "op": "list", "resource": "floating_ip", "write": false, "destructive": false, "desc": "List all floating IPs in a region", "domain": "core"}, {"name": "get_vpc_resources_summary", "module": "core", "verb": "get", "op": "get", "resource": "vpc", "write": false, "destructive": false, "desc": "Get a summary of all resources in a VPC including security analysis", "domain": "core"}, {"name": "show_regional_vpc_graph", "module": "core", "verb": "show", "op": "get", "resource": "vpc", "write": false, "destructive": false, "desc": "Display an interactive world-map graph of all IBM Cloud regions showing VPC counts.", "domain": "core"}, {"name": "get_instance", "module": "core", "verb": "get", "op": "get", "resource": "instance", "write": false, "destructive": false, "desc": "Get detailed information about a specific compute instance", "domain": "core"}, {"name": "list_instance_network_interfaces", "module": "core", "verb": "list", "op": "list", "resource": "instance_network_interface", "write": false, "destructive": false, "desc": "List network interfaces attached to an instance", "domain": "core"}, {"name": "list_instance_volume_attachments", "module": "core", "verb": "list", "op": "list", "resource": "instance_volume_attachment", "write": false, "destructive": false, "desc": "List volume attachments of an instance", "domain": "core"}, {"name": "analyze_unused_resources", "module": "core", "verb": "analyze", "op": "analyze", "resource": "vpc", "write": false, "destructive": false, "desc": "Find unused or orphaned resources in a region that add cost or clutter: unattached volumes, unbound floating IPs, stopped instances, empty subnets, public gateways, network ACLs and security groups that nothing uses.", "domain": "core"}, {"name": "list_tags", "module": "core", "verb": "list", "op": "list", "resource": "tag", "write": false, "destructive": false, "desc": "List tag names in the account, or only the tags attached to one resource (give its CRN as attached_to).", "domain": "core"}, {"name": "list_security_groups", "module": "security", "verb": "list", "op": "list", "resource": "security_group", "write": false, "destructive": false, "desc": "List security groups", "domain": "security"}, {"name": "get_security_group", "module": "security", "verb": "get", "op": "get", "resource": "security_group", "write": false, "destructive": false, "desc": "Get detailed information about a specific security group including rules", "domain": "security"}, {"name": "list_security_group_rules", "module": "security", "verb": "list", "op": "list", "resource": "security_group_rule", "write": false, "destructive": false, "desc": "List all rules for a specific security group", "domain": "security"}, {"name": "analyze_ssh_security_groups", "module": "security", "verb": "analyze", "op": "analyze", "resource": "security_group", "write": false, "destructive": false, "desc": "Find security groups with SSH access open to 0.0.0.0/0", "domain": "security"}, {"name": "analyze_security_groups_by_protocol", "module": "security", "verb": "analyze", "op": "analyze", "resource": "security_group", "write": false, "destructive": false, "desc": "Analyze security groups for specific protocol/port combinations from a source CIDR", "domain": "security"}, {"name": "list_flow_log_collectors", "module": "security", "verb": "list", "op": "list", "resource": "flow_log_collector", "write": false, "destructive": false, "desc": "List flow log collectors in a region with optional filtering", "domain": "security"}, {"name": "get_flow_log_collector", "module": "security", "verb": "get", "op": "get", "resource": "flow_log_collector", "write": false, "destructive": false, "desc": "Get detailed information about a specific flow log collector", "domain": "security"}, {"name": "analyze_flow_log_collectors", "module": "security", "verb": "analyze", "op": "analyze", "resource": "flow_log_collector", "write": false, "destructive": false, "desc": "Analyze flow log collectors in a region, showing active/inactive status grouped by target resource type", "domain": "security"}, {"name": "list_routing_tables", "module": "networking", "verb": "list", "op": "list", "resource": "routing_table", "write": false, "destructive": false, "desc": "List routing tables in a VPC (vpc_id is required)", "domain": "networking"}, {"name": "get_routing_table", "module": "networking", "verb": "get", "op": "get", "resource": "routing_table", "write": false, "destructive": false, "desc": "Get detailed information about a specific routing table", "domain": "networking"}, {"name": "find_routing_table_by_name", "module": "networking", "verb": "find", "op": "get", "resource": "routing_table", "write": false, "destructive": false, "desc": "Find a routing table by name and return its UUID and details", "domain": "networking"}, {"name": "list_virtual_network_interfaces", "module": "networking", "verb": "list", "op": "list", "resource": "virtual_network_interface", "write": false, "destructive": false, "desc": "List virtual network interfaces (VNIs) in a region", "domain": "networking"}, {"name": "get_virtual_network_interface", "module": "networking", "verb": "get", "op": "get", "resource": "virtual_network_interface", "write": false, "destructive": false, "desc": "Get detailed information about a specific virtual network interface (VNI)", "domain": "networking"}, {"name": "list_virtual_network_interface_ips", "module": "networking", "verb": "list", "op": "list", "resource": "virtual_network_interface_ip", "write": false, "destructive": false, "desc": "List reserved IPs bound to a virtual network interface (VNI)", "domain": "networking"}, {"name": "list_network_acls", "module": "networking", "verb": "list", "op": "list", "resource": "network_acl", "write": false, "destructive": false, "desc": "List network ACLs in a region with optional VPC filtering", "domain": "networking"}, {"name": "get_network_acl", "module": "networking", "verb": "get", "op": "get", "resource": "network_acl", "write": false, "destructive": false, "desc": "Get detailed information about a network ACL including its rules", "domain": "networking"}, {"name": "list_network_acl_rules", "module": "networking", "verb": "list", "op": "list", "resource": "network_acl_rule", "write": false, "destructive": false, "desc": "List rules of a network ACL, optionally filtered by direction", "domain": "networking"}, {"name": "list_endpoint_gateways", "module": "networking", "verb": "list", "op": "list", "resource": "endpoint_gateway", "write": false, "destructive": false, "desc": "List endpoint gateways (virtual private endpoints) in a region with optional filtering", "domain": "networking"}, {"name": "get_endpoint_gateway", "module": "networking", "verb": "get", "op": "get", "resource": "endpoint_gateway", "write": false, "destructive": false, "desc": "Get detailed information about an endpoint gateway (virtual private endpoint)", "domain": "networking"}, {"name": "list_volumes", "module": "storage", "verb": "list", "op": "list", "resource": "volume", "write": false, "destructive": false, "desc": "List block storage volumes in a region with optional filtering", "domain": "storage"}, {"name": "list_volume_profiles", "module": "storage", "verb": "list", "op": "list", "resource": "volume_profile", "write": false, "destructive": false, "desc": "List available volume profiles in a region", "domain": "storage"}, {"name": "get_volume", "module": "storage", "verb": "get", "op": "get", "resource": "volume", "write": false, "destructive": false, "desc": "Get detailed information about a specific volume", "domain": "storage"}, {"name": "analyze_storage_usage", "module": "storage", "verb": "analyze", "op": "analyze", "resource": "volume", "write": false, "destructive": false, "desc": "Analyze block storage usage in a region", "domain": "storage"}, {"name": "list_shares", "module": "storage", "verb": "list", "op": "list", "resource": "share", "write": false, "destructive": false, "desc": "List file shares in a region with optional filtering", "domain": "storage"}, {"name": "get_share", "module": "storage", "verb": "get", "op": "get", "resource": "share", "write": false, "destructive": false, "desc": "Get detailed information about a specific file share", "domain": "storage"}, {"name": "list_share_profiles", "module": "storage", "verb": "list", "op": "list", "resource": "share_profile", "write": false, "destructive": false, "desc": "List available file share profiles in a region", "domain": "storage"}, {"name": "list_snapshots", "module": "storage", "verb": "list", "op": "list", "resource": "snapshot", "write": false, "destructive": false, "desc": "List block storage snapshots in a region with optional filtering", "domain": "storage"}, {"name": "get_snapshot", "module": "storage", "verb": "get", "op": "get", "resource": "snapshot", "write": false, "destructive": false, "desc": "Get detailed information about a specific snapshot", "domain": "storage"}, {"name": "analyze_snapshot_usage", "module": "storage", "verb": "analyze", "op": "analyze", "resource": "snapshot", "write": false, "destructive": false, "desc": "Analyze snapshot usage in a region", "domain": "storage"}, {"name": "list_backup_policies", "module": "backup", "verb": "list", "op": "list", "resource": "backup_policy", "write": false, "destructive": false, "desc": "List backup policies in a region with optional filtering", "domain": "backup"}, {"name": "list_backup_policy_jobs", "module": "backup", "verb": "list", "op": "list", "resource": "backup_policy_job", "write": false, "destructive": false, "desc": "List jobs for a specific backup policy", "domain": "backup"}, {"name": "list_backup_policy_plans", "module": "backup", "verb": "list", "op": "list", "resource": "backup_policy_plan", "write": false, "destructive": false, "desc": "List plans for a specific backup policy", "domain": "backup"}, {"name": "get_backup_policy_summary", "module": "backup", "verb": "get", "op": "get", "resource": "backup_policy", "write": false, "destructive": false, "desc": "Get comprehensive information about a backup policy including plans and recent jobs", "domain": "backup"}, {"name": "analyze_backup_policies", "module": "backup", "verb": "analyze", "op": "analyze", "resource": "backup_policy", "write": false, "destructive": false, "desc": "Analyze backup policies in a region for health and compliance", "domain": "backup"}, {"name": "list_vpn_gateways", "module": "vpn", "verb": "list", "op": "list", "resource": "vpn_gateway", "write": false, "destructive": false, "desc": "List VPN gateways in a region with optional VPC filtering", "domain": "vpn"}, {"name": "get_vpn_gateway", "module": "vpn", "verb": "get", "op": "get", "resource": "vpn_gateway", "write": false, "destructive": false, "desc": "Get detailed information about a specific VPN gateway", "domain": "vpn"}, {"name": "list_vpn_servers", "module": "vpn", "verb": "list", "op": "list", "resource": "vpn_server", "write": false, "destructive": false, "desc": "List VPN servers in a region with optional name filtering", "domain": "vpn"}, {"name": "get_vpn_server", "module": "vpn", "verb": "get", "op": "get", "resource": "vpn_server", "write": false, "destructive": false, "desc": "Get detailed information about a specific VPN server", "domain": "vpn"}, {"name": "list_ike_policies", "module": "vpn", "verb": "list", "op": "list", "resource": "ike_policy", "write": false, "destructive": false, "desc": "List IKE policies in a region", "domain": "vpn"}, {"name": "list_ipsec_policies", "module": "vpn", "verb": "list", "op": "list", "resource": "ipsec_policy", "write": false, "destructive": false, "desc": "List IPsec policies in a region", "domain": "vpn"}, {"name": "get_ike_policy", "module": "vpn", "verb": "get", "op": "get", "resource": "ike_policy", "write": false, "destructive": false, "desc": "Get detailed information about a specific IKE policy", "domain": "vpn"}, {"name": "get_ipsec_policy", "module": "vpn", "verb": "get", "op": "get", "resource": "ipsec_policy", "write": false, "destructive": false, "desc": "Get detailed information about a specific IPsec policy", "domain": "vpn"}, {"name": "get_vpn_server_client_configuration", "module": "vpn", "verb": "get", "op": "get", "resource": "vpn_server", "write": false, "destructive": false, "desc": "Get client configuration for a VPN server", "domain": "vpn"}, {"name": "list_vpn_server_routes", "module": "vpn", "verb": "list", "op": "list", "resource": "vpn_server_route", "write": false, "destructive": false, "desc": "List routes for a VPN server", "domain": "vpn"}, {"name": "list_vpn_server_clients", "module": "vpn", "verb": "list", "op": "list", "resource": "vpn_server_client", "write": false, "destructive": false, "desc": "List clients connected to a VPN server", "domain": "vpn"}, {"name": "list_transit_gateways", "module": "transit_gateway", "verb": "list", "op": "list", "resource": "transit_gateway", "write": false, "destructive": false, "desc": "List all Transit Gateways (global service, not region-scoped)", "domain": "transit_gateway"}, {"name": "get_transit_gateway", "module": "transit_gateway", "verb": "get", "op": "get", "resource": "transit_gateway", "write": false, "destructive": false, "desc": "Get details for a specific Transit Gateway including routing type", "domain": "transit_gateway"}, {"name": "list_transit_gateway_connections", "module": "transit_gateway", "verb": "list", "op": "list", "resource": "transit_gateway_connection", "write": false, "destructive": false, "desc": "List VPC connections for a Transit Gateway", "domain": "transit_gateway"}, {"name": "get_transit_gateway_connection", "module": "transit_gateway", "verb": "get", "op": "get", "resource": "transit_gateway_connection", "write": false, "destructive": false, "desc": "Get details for a specific Transit Gateway connection", "domain": "transit_gateway"}, {"name": "list_load_balancers", "module": "load_balancers", "verb": "list", "op": "list", "resource": "load_balancer", "write": false, "destructive": false, "desc": "List load balancers in a region", "domain": "load_balancers"}, {"name": "get_load_balancer", "module": "load_balancers", "verb": "get", "op": "get", "resource": "load_balancer", "write": false, "destructive": false, "desc": "Get detailed information about a load balancer", "domain": "load_balancers"}, {"name": "list_load_balancer_listeners", "module": "load_balancers", "verb": "list", "op": "list", "resource": "load_balancer_listener", "write": false, "destructive": false, "desc": "List listeners of a load balancer", "domain": "load_balancers"}, {"name": "list_load_balancer_pools", "module": "load_balancers", "verb": "list", "op": "list", "resource": "load_balancer_pool", "write": false, "destructive": false, "desc": "List backend pools of a load balancer", "domain": "load_balancers"}, {"name": "list_load_balancer_pool_members", "module": "load_balancers", "verb": "list", "op": "list", "resource": "load_balancer_pool_member", "write": false, "destructive": false, "desc": "List members of a load balancer pool", "domain": "load_balancers"}, {"name": "list_ssh_keys", "module": "compute", "verb": "list", "op": "list", "resource": "ssh_key", "write": false, "destructive": false, "desc": "List SSH keys in a region", "domain": "compute"}, {"name": "get_ssh_key", "module": "compute", "verb": "get", "op": "get", "resource": "ssh_key", "write": false, "destructive": false, "desc": "Get detailed information about an SSH key", "domain": "compute"}, {"name": "list_images", "module": "compute", "verb": "list", "op": "list", "resource": "image", "write": false, "destructive": false, "desc": "List images in a region.", "domain": "compute"}, {"name": "get_image", "module": "compute", "verb": "get", "op": "get", "resource": "image", "write": false, "destructive": false, "desc": "Get detailed information about an image", "domain": "compute"}, {"name": "list_placement_groups", "module": "compute", "verb": "list", "op": "list", "resource": "placement_group", "write": false, "destructive": false, "desc": "List placement groups in a region", "domain": "compute"}, {"name": "get_placement_group", "module": "compute", "verb": "get", "op": "get", "resource": "placement_group", "write": false, "destructive": false, "desc": "Get detailed information about a placement group", "domain": "compute"}, {"name": "list_dedicated_host_groups", "module": "compute", "verb": "list", "op": "list", "resource": "dedicated_host_group", "write": false, "destructive": false, "desc": "List dedicated host groups in a region", "domain": "compute"}, {"name": "list_dedicated_hosts", "module": "compute", "verb": "list", "op": "list", "resource": "dedicated_host", "write": false, "destructive": false, "desc": "List dedicated hosts in a region", "domain": "compute"}, {"name": "get_dedicated_host", "module": "compute", "verb": "get", "op": "get", "resource": "dedicated_host", "write": false, "destructive": false, "desc": "Get detailed information about a dedicated host", "domain": "compute"}, {"name": "list_bare_metal_servers", "module": "compute", "verb": "list", "op": "list", "resource": "bare_metal_server", "write": false, "destructive": false, "desc": "List bare metal servers in a region", "domain": "compute"}, {"name": "get_bare_metal_server", "module": "compute", "verb": "get", "op": "get", "resource": "bare_metal_server", "write": false, "destructive": false, "desc": "Get detailed information about a bare metal server", "domain": "compute"}, {"name": "list_dns_zones", "module": "dns", "verb": "list", "op": "list", "resource": "dns_zone", "write": false, "destructive": false, "desc": "List DNS zones in an IBM Cloud DNS Services instance (global service, not region-scoped)", "domain": "dns"}, {"name": "get_dns_zone", "module": "dns", "verb": "get", "op": "get", "resource": "dns_zone", "write": false, "destructive": false, "desc": "Get details of a DNS zone", "domain": "dns"}, {"name": "list_dns_records", "module": "dns", "verb": "list", "op": "list", "resource": "dns_record", "write": false, "destructive": false, "desc": "List resource records in a DNS zone", "domain": "dns"}, {"name": "get_backup_policy", "module": "storage_detail", "verb": "get", "op": "get", "resource": "backup_policy", "write": false, "destructive": false, "desc": "Get a backup policy (match type, match tags, plans, scope, health)", "domain": "backup"}, {"name": "get_backup_policy_plan", "module": "storage_detail", "verb": "get", "op": "get", "resource": "backup_policy_plan", "write": false, "destructive": false, "desc": "Get a backup policy plan (schedule, retention, copies to other regions)", "domain": "backup"}, {"name": "get_backup_policy_job", "module": "storage_detail", "verb": "get", "op": "get", "resource": "backup_policy_job", "write": false, "destructive": false, "desc": "Get a backup policy job (status, sources, snapshots created)", "domain": "backup"}, {"name": "analyze_backup_coverage", "module": "storage_detail", "verb": "analyze", "op": "analyze", "resource": "backup_policy", "write": false, "destructive": false, "desc": "Find volumes and file shares that no backup policy applies to.", "domain": "backup"}, {"name": "list_share_mount_targets", "module": "storage_detail", "verb": "list", "op": "list", "resource": "share_mount_target", "write": false, "destructive": false, "desc": "List the mount targets of a file share (the VPC subnets or virtual network interfaces it is reachable from)", "domain": "storage_detail"}, {"name": "get_share_mount_target", "module": "storage_detail", "verb": "get", "op": "get", "resource": "share_mount_target", "write": false, "destructive": false, "desc": "Get a mount target of a file share (access mode, mount path, transit encryption)", "domain": "storage_detail"}, {"name": "list_share_snapshots", "module": "storage_detail", "verb": "list", "op": "list", "resource": "share_snapshot", "write": false, "destructive": false, "desc": "List the snapshots of a file share", "domain": "storage_detail"}, {"name": "get_share_snapshot", "module": "storage_detail", "verb": "get", "op": "get", "resource": "share_snapshot", "write": false, "destructive": false, "desc": "Get a snapshot of a file share", "domain": "storage_detail"}, {"name": "get_share_source", "module": "storage_detail", "verb": "get", "op": "get", "resource": "share", "write": false, "destructive": false, "desc": "Get the source share of a replica file share (replication source)", "domain": "storage"}, {"name": "list_share_accessor_bindings", "module": "storage_detail", "verb": "list", "op": "list", "resource": "share_accessor_binding", "write": false, "destructive": false, "desc": "List the accessor bindings of a file share (shares in other accounts that access it)", "domain": "storage_detail"}, {"name": "get_share_profile", "module": "storage_detail", "verb": "get", "op": "get", "resource": "share_profile", "write": false, "destructive": false, "desc": "Get a file share profile (capacity and IOPS ranges)", "domain": "storage"}, {"name": "get_volume_profile", "module": "storage_detail", "verb": "get", "op": "get", "resource": "volume_profile", "write": false, "destructive": false, "desc": "Get a block volume profile (capacity, IOPS and bandwidth ranges)", "domain": "storage"}, {"name": "list_snapshot_clones", "module": "storage_detail", "verb": "list", "op": "list", "resource": "snapshot_clone", "write": false, "destructive": false, "desc": "List the zones a snapshot has been cloned to (clones speed up restoring there)", "domain": "storage_detail"}, {"name": "get_snapshot_clone", "module": "storage_detail", "verb": "get", "op": "get", "resource": "snapshot_clone", "write": false, "destructive": false, "desc": "Get the clone of a snapshot in a zone", "domain": "storage_detail"}, {"name": "list_snapshot_consistency_groups", "module": "storage_detail", "verb": "list", "op": "list", "resource": "snapshot_consistency_group", "write": false, "destructive": false, "desc": "List snapshot consistency groups (snapshots of several volumes taken at the same moment)", "domain": "storage_detail"}, {"name": "get_snapshot_consistency_group", "module": "storage_detail", "verb": "get", "op": "get", "resource": "snapshot_consistency_group", "write": false, "destructive": false, "desc": "Get a snapshot consistency group and its member snapshots", "domain": "storage_detail"}, {"name": "analyze_orphaned_snapshots", "module": "storage_detail", "verb": "analyze", "op": "analyze", "resource": "snapshot", "write": false, "destructive": false, "desc": "Find manual snapshots that are probably leftovers: orphaned (source volume deleted) and old (older than min_age_days).", "domain": "storage"}, {"name": "start_instance", "module": "write_ops", "verb": "start", "op": "update", "resource": "instance", "write": true, "destructive": false, "desc": "Start a stopped instance.", "domain": "core"}, {"name": "stop_instance", "module": "write_ops", "verb": "stop", "op": "update", "resource": "instance", "write": true, "destructive": true, "desc": "Stop a running instance.", "domain": "core"}, {"name": "reboot_instance", "module": "write_ops", "verb": "reboot", "op": "update", "resource": "instance", "write": true, "destructive": true, "desc": "Reboot an instance.", "domain": "core"}, {"name": "delete_instance", "module": "write_ops", "verb": "delete", "op": "delete", "resource": "instance", "write": true, "destructive": true, "desc": "Permanently delete an instance.", "domain": "core"}, {"name": "attach_tags", "module": "write_ops", "verb": "attach", "op": "create", "resource": "tag", "write": true, "destructive": false, "desc": "Attach user tags to a resource by CRN.", "domain": "core"}, {"name": "detach_tags", "module": "write_ops", "verb": "detach", "op": "delete", "resource": "tag", "write": true, "destructive": true, "desc": "Detach user tags from a resource by CRN.", "domain": "core"}, {"name": "create_floating_ip", "module": "write_ops", "verb": "create", "op": "create", "resource": "floating_ip", "write": true, "destructive": false, "desc": "Reserve a floating IP, either in a zone or bound to an instance network interface (give exactly one of zone or target_network_interface_id).", "domain": "core"}, {"name": "delete_floating_ip", "module": "write_ops", "verb": "delete", "op": "delete", "resource": "floating_ip", "write": true, "destructive": true, "desc": "Release a floating IP.", "domain": "core"}, {"name": "create_security_group_rule", "module": "write_ops", "verb": "create", "op": "create", "resource": "security_group_rule", "write": true, "destructive": false, "desc": "Add a rule to a security group.", "domain": "security"}, {"name": "delete_security_group_rule", "module": "write_ops", "verb": "delete", "op": "delete", "resource": "security_group_rule", "write": true, "destructive": true, "desc": "Delete a security group rule.", "domain": "security"}, {"name": "create_snapshot", "module": "write_ops", "verb": "create", "op": "create", "resource": "snapshot", "write": true, "destructive": false, "desc": "Create a snapshot of a block volume, optionally cloning it into other zones.", "domain": "storage"}, {"name": "update_snapshot", "module": "write_ops", "verb": "update", "op": "update", "resource": "snapshot", "write": true, "destructive": false, "desc": "Rename a snapshot and/or replace its user tags (the given tags replace all existing user tags).", "domain": "storage"}, {"name": "delete_snapshot", "module": "write_ops", "verb": "delete", "op": "delete", "resource": "snapshot", "write": true, "destructive": true, "desc": "Permanently delete a snapshot.", "domain": "storage"}, {"name": "create_snapshot_clone", "module": "write_ops", "verb": "create", "op": "create", "resource": "snapshot_clone", "write": true, "destructive": false, "desc": "Clone a snapshot into a zone so volumes can be restored there quickly.", "domain": "storage_detail"}, {"name": "delete_snapshot_clone", "module": "write_ops", "verb": "delete", "op": "delete", "resource": "snapshot_clone", "write": true, "destructive": true, "desc": "Delete the clone of a snapshot in a zone (the snapshot itself is kept).", "domain": "storage_detail"}, {"name": "create_volume_from_snapshot", "module": "write_ops", "verb": "create", "op": "create", "resource": "volume", "write": true, "destructive": false, "desc": "Restore a snapshot into a new block volume.", "domain": "storage"}, {"name": "expand_volume", "module": "write_storage", "verb": "expand", "op": "update", "resource": "volume", "write": true, "destructive": false, "desc": "Increase the capacity of a block volume.", "domain": "storage"}, {"name": "update_volume_performance", "module": "write_storage", "verb": "update", "op": "update", "resource": "volume", "write": true, "destructive": false, "desc": "Change a block volume's IOPS and/or profile.", "domain": "storage"}, {"name": "attach_volume", "module": "write_storage", "verb": "attach", "op": "create", "resource": "volume", "write": true, "destructive": false, "desc": "Attach an existing block volume to an instance.", "domain": "storage"}, {"name": "detach_volume", "module": "write_storage", "verb": "detach", "op": "delete", "resource": "volume", "write": true, "destructive": true, "desc": "Detach a data volume from an instance (the volume and its data are kept).", "domain": "storage"}, {"name": "create_share_mount_target", "module": "write_storage", "verb": "create", "op": "create", "resource": "share_mount_target", "write": true, "destructive": false, "desc": "Create a mount target so clients can mount a file share.", "domain": "storage_detail"}, {"name": "delete_share_mount_target", "module": "write_storage", "verb": "delete", "op": "delete", "resource": "share_mount_target", "write": true, "destructive": true, "desc": "Delete a mount target of a file share.", "domain": "storage_detail"}, {"name": "create_share_snapshot", "module": "write_storage", "verb": "create", "op": "create", "resource": "share_snapshot", "write": true, "destructive": false, "desc": "Create a point-in-time snapshot of a file share.", "domain": "storage_detail"}, {"name": "delete_share_snapshot", "module": "write_storage", "verb": "delete", "op": "delete", "resource": "share_snapshot", "write": true, "destructive": true, "desc": "Permanently delete a file share snapshot.", "domain": "storage_detail"}]};
+
+const OPS = [
+  { key: "create",  label: "Create",  group: "Create", color: "#24a148" },
+  { key: "list",    label: "List",    group: "Read",   color: "#0f62fe" },
+  { key: "get",     label: "Get",     group: "Read",   color: "#78a9ff" },
+  { key: "analyze", label: "Analyze", group: "Read",   color: "#8a3ffc" },
+  { key: "update",  label: "Update",  group: "Update", color: "#ff832b" },
+  { key: "delete",  label: "Delete",  group: "Delete", color: "#da1e28" },
+];
+const opColor = Object.fromEntries(OPS.map(o => [o.key, o.color]));
+const opLabel = Object.fromEntries(OPS.map(o => [o.key, o.label]));
+
+const state = { view: "matrix", mode: "all" };
+const allTools = DATA.tools;
+const visibleTools = () => allTools.filter(t => state.mode === "all" || (state.mode === "write") === t.write);
+
+// ---------- chrome ----------
+d3.select("#summary").text(
+  `${allTools.length} tools: ${allTools.filter(t => !t.write).length} read-only, ` +
+  `${allTools.filter(t => t.write).length} write (listed only when VPC_MCP_ALLOW_WRITE=1).`);
+
+d3.select("#legend").selectAll("span").data([
+  ...OPS.map(o => ({ label: o.label, color: o.color })), { label: "dashed = write tool", dash: true },
+]).join("span").html(d => d.dash ? `<i class="dash"></i>${d.label}` : `<i style="background:${d.color}"></i>${d.label}`);
+
+function buttons(sel, items, key) {
+  const b = d3.select(sel).selectAll("button").data(items).join("button")
+    .text(d => d.label).on("click", (e, d) => { state[key] = d.id; render(); });
+  return () => b.classed("on", d => d.id === state[key]);
+}
+const syncTabs = buttons("#tabs", [{ id: "matrix", label: "CRUD matrix" }, { id: "sunburst", label: "Sunburst" }], "view");
+const syncModes = buttons("#modes", [{ id: "all", label: "All tools" }, { id: "read", label: "Read-only" }, { id: "write", label: "Write" }], "mode");
+
+// ---------- stats strip ----------
+function drawStats() {
+  const svg = d3.select("#stats"); svg.selectAll("*").remove();
+  const w = svg.node().clientWidth || 900;
+  const counts = OPS.map(o => ({ ...o, n: visibleTools().filter(t => t.op === o.key).length }));
+  const total = d3.sum(counts, d => d.n) || 1;
+  const x = d3.scaleLinear([0, total], [0, w]);
+  let acc = 0;
+  const g = svg.selectAll("g").data(counts).join("g").attr("transform", d => { const t = `translate(${x(acc)},0)`; acc += d.n; return t; });
+  g.append("rect").attr("width", d => Math.max(0, x(d.n) - 2)).attr("height", 18).attr("rx", 2).attr("fill", d => d.color);
+  g.append("text").attr("y", 36).attr("font-size", 12).text(d => d.n ? `${d.label} ${d.n}` : "");
+}
+
+// ---------- detail panel ----------
+function showDetail(title, subtitle, list) {
+  const el = d3.select("#detail"); el.html("");
+  el.append("h2").text(title);
+  el.append("div").attr("class", "sub").text(subtitle);
+  if (!list.length) { el.append("div").attr("class", "hint").text("No tools."); return; }
+  const li = el.append("ul").selectAll("li").data(list).join("li");
+  li.append("div").html(t =>
+    `<code>${t.name}</code>` + (t.write ? `<span class="tag write">write</span>` : "") +
+    (t.destructive ? `<span class="tag destructive">destructive</span>` : ""));
+  li.append("p").text(t => t.desc);
+}
+function showHint() {
+  d3.select("#detail").html(`<h2>Details</h2><div class="sub">Select a cell, row, or slice to list its tools.</div>`);
+}
+function select(resource, op) {
+  const list = visibleTools().filter(t => t.resource === resource && (!op || t.op === op));
+  showDetail(resource.replace(/_/g, " "), op ? `${opLabel[op]} · ${list.length} tools` : `All operations · ${list.length} tools`, list);
+}
+
+// ---------- matrix ----------
+function drawMatrix() {
+  const tools = visibleTools();
+  const domains = [...new Set(allTools.map(t => t.domain))];
+  const rows = [];
+  for (const d of domains) {
+    const res = [...new Set(tools.filter(t => t.domain === d).map(t => t.resource))].sort();
+    res.forEach((r, i) => rows.push({ domain: d, resource: r, first: i === 0 }));
+  }
+  const cell = d3.rollup(tools, v => v, t => t.resource, t => t.op);
+  const m = { top: 78, left: 340 }, rowH = 28, colW = 74;
+  const W = m.left + colW * OPS.length + 20, H = m.top + rowH * rows.length + 16;
+  const svg = d3.create("svg").attr("width", W).attr("height", H);
+
+  const x = d3.scaleBand(OPS.map(o => o.key), [m.left, m.left + colW * OPS.length]);
+  svg.append("g").selectAll("g").data(d3.groups(OPS, o => o.group)).join("g").each(function ([name, ops]) {
+    const x0 = x(ops[0].key) + 6, x1 = x(ops[ops.length - 1].key) + colW - 6;
+    d3.select(this).append("text").attr("x", (x0 + x1) / 2).attr("y", 18).attr("text-anchor", "middle")
+      .attr("font-weight", 600).attr("font-size", 13).text(name);
+    d3.select(this).append("line").attr("x1", x0).attr("x2", x1).attr("y1", 26).attr("y2", 26).attr("stroke", "#8d8d8d");
+  });
+  svg.append("g").selectAll("text").data(OPS).join("text").attr("class", "colhead")
+    .attr("x", o => x(o.key) + colW / 2).attr("y", 50).attr("text-anchor", "middle").text(o => o.label);
+
+  const rg = svg.append("g").selectAll("g").data(rows).join("g")
+    .attr("transform", (d, i) => `translate(0,${m.top + i * rowH})`);
+  rg.append("rect").attr("width", W).attr("height", rowH).attr("fill", (d, i) => i % 2 ? "#f8f8f8" : "#fff");
+  rg.filter(d => d.first).append("line").attr("x2", W).attr("stroke", "#c6c6c6");
+  rg.filter(d => d.first).append("text").attr("class", "domlabel").attr("x", 10).attr("y", 18).text(d => d.domain.replace(/_/g, " "));
+  rg.append("text").attr("class", "rowlabel").attr("x", 134).attr("y", 18).text(d => d.resource)
+    .style("cursor", "pointer").on("click", (e, d) => select(d.resource));
+
+  const r = d3.scaleSqrt([0, 6], [0, 11]);
+  const cells = rg.selectAll("g.cell")
+    .data(d => OPS.map(o => ({ resource: d.resource, op: o.key, tools: cell.get(d.resource)?.get(o.key) || [] })))
+    .join("g").attr("class", "cell").attr("transform", c => `translate(${x(c.op) + colW / 2},${rowH / 2})`)
+    .on("click", (e, c) => c.tools.length && select(c.resource, c.op));
+  cells.append("circle").attr("r", c => c.tools.length ? Math.max(8, r(c.tools.length) + 6) : 2.5)
+    .attr("fill", c => c.tools.length ? opColor[c.op] : "#c6c6c6")
+    .attr("stroke", c => c.tools.length && c.tools.every(t => t.write) ? "#161616" : "none")
+    .attr("stroke-dasharray", "3 2").attr("stroke-width", 1.5);
+  cells.filter(c => c.tools.length).append("text").attr("text-anchor", "middle").attr("dy", "0.35em")
+    .attr("fill", "#fff").attr("font-size", 11).attr("font-weight", 600).attr("pointer-events", "none")
+    .text(c => c.tools.length);
+  cells.append("title").text(c => c.tools.map(t => t.name).join("\n"));
+  return svg.node();
+}
+
+// ---------- sunburst ----------
+function drawSunburst() {
+  const tools = visibleTools();
+  const opOrder = Object.fromEntries(OPS.map((o, i) => [o.key, i]));
+  const tree = { name: "VPC MCP", children: d3.groups(tools, t => t.domain).map(([dom, ts]) => ({
+    name: dom, children: d3.groups(ts, t => t.resource).map(([res, rs]) => ({
+      name: res, children: rs.slice().sort((a, b) => opOrder[a.op] - opOrder[b.op] || a.name.localeCompare(b.name))
+        .map(t => ({ name: t.name, tool: t, value: 1 })) })) })) };
+
+  const width = 720, radius = width / 6;
+  const root = d3.hierarchy(tree).sum(d => d.value || 0);
+  d3.partition().size([2 * Math.PI, root.height + 1])(root);
+  root.each(d => d.current = d);
+  const domainColor = d3.scaleOrdinal(d3.schemeTableau10).domain(tree.children.map(c => c.name));
+  const fill = d => d.data.tool ? opColor[d.data.tool.op] : domainColor(d.ancestors().find(a => a.depth === 1).data.name);
+
+  const arc = d3.arc().startAngle(d => d.x0).endAngle(d => d.x1)
+    .padAngle(d => Math.min((d.x1 - d.x0) / 2, 0.004)).padRadius(radius * 1.5)
+    .innerRadius(d => d.y0 * radius).outerRadius(d => Math.max(d.y0 * radius, d.y1 * radius - 1));
+  const visible = d => d.y1 <= 4 && d.y0 >= 1 && d.x1 > d.x0;
+  const labelVisible = (p, d) => !!d.children && p.y1 <= 4 && p.y0 >= 1 && (p.y1 - p.y0) * (p.x1 - p.x0) > 0.03;
+  const opacity = (p, d) => visible(p) ? (d.children ? 0.55 : 0.95) : 0;
+  const strokeOpacity = (p, d) => visible(p) && d.data.tool && d.data.tool.write ? 1 : 0;
+
+  const svg = d3.create("svg").attr("viewBox", [-width / 2, -width / 2, width, width])
+    .attr("width", "100%").style("max-width", width + "px");
+  const g = svg.append("g");
+  const path = g.append("g").selectAll("path").data(root.descendants().slice(1)).join("path")
+    .attr("fill", fill).attr("fill-opacity", d => opacity(d.current, d))
+    .attr("pointer-events", d => visible(d.current) ? "auto" : "none")
+    .attr("stroke", "#161616").attr("stroke-dasharray", "3 2").attr("stroke-opacity", d => strokeOpacity(d.current, d))
+    .attr("d", d => arc(d.current)).style("cursor", "pointer")
+    .on("mouseenter", (e, d) => hover(d))
+    .on("click", (e, d) => d.children ? zoom(d) : hover(d));
+
+  const label = g.append("g").attr("pointer-events", "none").attr("text-anchor", "middle").style("user-select", "none")
+    .selectAll("text").data(root.descendants().slice(1)).join("text")
+    .attr("dy", "0.35em").attr("font-size", 11).attr("fill-opacity", d => +labelVisible(d.current, d))
+    .attr("transform", d => labelTransform(d.current)).text(d => d.data.name.replace(/_/g, " "));
+
+  const center = g.append("circle").datum(root).attr("r", radius).attr("fill", "none")
+    .attr("pointer-events", "all").style("cursor", "pointer").on("click", (e, d) => zoom(d));
+  const centerText = g.append("text").attr("text-anchor", "middle").attr("pointer-events", "none");
+  centerText.append("tspan").attr("class", "ctitle").attr("font-size", 15).attr("font-weight", 600).attr("x", 0).attr("dy", "-0.2em");
+  centerText.append("tspan").attr("class", "csub").attr("font-size", 12).attr("fill", "#6f6f6f").attr("x", 0).attr("dy", "1.4em");
+  setCenter(root);
+
+  function setCenter(p) {
+    centerText.select(".ctitle").text(p.data.name.replace(/_/g, " "));
+    centerText.select(".csub").text(`${p.value} tools${p.parent ? " · click to go up" : ""}`);
+  }
+  function labelTransform(d) {
+    const x = (d.x0 + d.x1) / 2 * 180 / Math.PI, y = (d.y0 + d.y1) / 2 * radius;
+    return `rotate(${x - 90}) translate(${y},0) rotate(${x < 180 ? 0 : 180})`;
+  }
+  function hover(d) {
+    if (d.data.tool) {
+      const t = d.data.tool;
+      showDetail(t.name, `${t.domain} › ${t.resource} · ${opLabel[t.op]}`, [t]);
+    } else showDetail(d.data.name.replace(/_/g, " "), `${d.value} tools`, d.leaves().map(l => l.data.tool));
+  }
+  function zoom(p) {
+    center.datum(p.parent || root);
+    setCenter(p); hover(p);
+    root.each(d => d.target = {
+      x0: Math.max(0, Math.min(1, (d.x0 - p.x0) / (p.x1 - p.x0))) * 2 * Math.PI,
+      x1: Math.max(0, Math.min(1, (d.x1 - p.x0) / (p.x1 - p.x0))) * 2 * Math.PI,
+      y0: Math.max(0, d.y0 - p.depth), y1: Math.max(0, d.y1 - p.depth),
+    });
+    const t = g.transition().duration(650);
+    path.transition(t).tween("data", d => { const i = d3.interpolate(d.current, d.target); return s => { d.current = i(s); }; })
+      .attr("fill-opacity", d => opacity(d.target, d)).attr("stroke-opacity", d => strokeOpacity(d.target, d))
+      .attr("pointer-events", d => visible(d.target) ? "auto" : "none")
+      .attrTween("d", d => () => arc(d.current));
+    label.transition(t).attr("fill-opacity", d => +labelVisible(d.target, d))
+      .attrTween("transform", d => () => labelTransform(d.current));
+  }
+  return svg.node();
+}
+
+// ---------- render ----------
+function render() {
+  syncTabs(); syncModes(); drawStats();
+  const stage = d3.select("#stage"); stage.html("");
+  stage.node().appendChild(state.view === "matrix" ? drawMatrix() : drawSunburst());
+  showHint();
+}
+window.addEventListener("resize", drawStats);
+render();
+</script>
+</body>
+</html>

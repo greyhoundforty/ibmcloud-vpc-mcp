@@ -390,3 +390,44 @@ async def list_instance_volume_attachments(ctx: ToolContext, arguments: Dict[str
 )
 async def analyze_unused_resources(ctx: ToolContext, arguments: Dict[str, Any]):
     return await ctx.vpc_manager.analyze_unused_resources(arguments['region'], arguments.get('vpc_id'))
+
+
+@register(
+    Tool(
+        name="list_tags",
+        description=(
+            "List tag names in the account, or only the tags attached to one resource (give its CRN "
+            "as attached_to). Returns every tag unless limit or offset is given; then next_offset "
+            "points at the following page."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "tag_type": {
+                    "type": "string",
+                    "enum": ["user", "access"],
+                    "description": "Type of tag to list (default user)"
+                },
+                "attached_to": {
+                    "type": "string",
+                    "description": "Resource CRN: only list tags attached to this resource (optional)"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of tags to return (optional)"
+                },
+                "offset": {
+                    "type": "integer",
+                    "description": "Number of tags to skip (optional; use next_offset from a previous page)"
+                }
+            }
+        }
+    )
+)
+async def list_tags(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_tags(
+        arguments.get('tag_type', 'user'),
+        arguments.get('attached_to'),
+        arguments.get('limit'),
+        arguments.get('offset')
+    )

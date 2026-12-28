@@ -23,6 +23,10 @@ _REGION_PATTERN = re.compile(r'[a-z]{2}-[a-z0-9]+')
 # Page size when fetching every page of a DNS Services list (API maximum is 200)
 DNS_PAGE_LIMIT = 200
 
+# Page size when fetching every page of a Global Tagging list (API maximum is 1000)
+TAG_PAGE_LIMIT = 1000
+
+
 class VPCManager:
     """Manages IBM Cloud VPC operations"""
     
@@ -1082,6 +1086,16 @@ class VPCManager:
             logger.error(f"Error getting VPN server {vpn_server_id} in region {region}: {e}")
             raise
 
+    async def list_ike_policies(self, region: str, limit: Optional[int] = None,
+                                start: Optional[str] = None) -> Dict[str, Any]:
+        """List IKE policies in a region"""
+        return await self._list_resources(region, 'list_ike_policies', 'ike_policies', limit=limit, start=start)
+
+    async def list_ipsec_policies(self, region: str, limit: Optional[int] = None,
+                                  start: Optional[str] = None) -> Dict[str, Any]:
+        """List IPsec policies in a region"""
+        return await self._list_resources(region, 'list_ipsec_policies', 'ipsec_policies', limit=limit, start=start)
+
     async def get_ike_policy(self, ike_policy_id: str, region: str) -> Dict[str, Any]:
         """Get detailed information about a specific IKE policy"""
         try:
@@ -1558,6 +1572,34 @@ class VPCManager:
         if failed:
             raise RuntimeError(f"{method} failed for {resource_crn}: {failed}")
         return response
+
+    async def list_tags(self, tag_type: str = 'user', attached_to: Optional[str] = None,
+                        limit: Optional[int] = None, offset: Optional[int] = None) -> Dict[str, Any]:
+        """List tag names in the account, or only those attached to the resource `attached_to` (a CRN).
+
+        Without `limit` or `offset` every page is fetched. With either, a single page is returned
+        and `next_offset` holds the offset of the following page (if any).
+        """
+        single_page = limit is not None or offset is not None
+        params = {'tag_type': tag_type, 'limit': limit if limit is not None else TAG_PAGE_LIMIT}
+        if attached_to:
+            params['attached_to'] = attached_to
+        next_offset = offset or 0
+        tags: List[str] = []
+        try:
+            while True:
+                response = self._get_tagging_client().list_tags(offset=next_offset, **params).get_result()
+                page = [item['name'] for item in response.get('items', [])]
+                tags.extend(page)
+                next_offset += len(page)
+                total = response.get('total_count', next_offset)
+                if single_page or not page or next_offset >= total:
+                    break
+        except ApiException as e:
+            logger.error(f"Error listing {tag_type} tags: {e}")
+            raise
+        more = {'next_offset': next_offset} if next_offset < total else {}
+        return {'tags': tags, 'count': len(tags), 'total_count': total, 'tag_type': tag_type, **more}
 
     async def attach_tags(self, resource_crn: str, tags: List[str]) -> Dict[str, Any]:
         """Attach user tags to a resource"""

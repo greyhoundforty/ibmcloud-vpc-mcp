@@ -297,3 +297,67 @@ class TestTransitGatewayPagination:
 
         client.list_transit_gateway_connections.assert_called_once_with(transit_gateway_id='tg-1', limit=1)
         assert result['next_start'] == 'tok'
+
+
+class TestVpnPolicyAndTagLists:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize('method,key', [
+        ('list_ike_policies', 'ike_policies'),
+        ('list_ipsec_policies', 'ipsec_policies'),
+    ])
+    async def test_policy_lists_fetch_all_pages_by_default(self, vpc_manager, method, key):
+        service = MagicMock()
+        getattr(service, method).side_effect = [
+            page(key, [{'id': 'p1'}], next_start='p2'),
+            page(key, [{'id': 'p2'}]),
+        ]
+        with patch.object(vpc_manager, '_get_vpc_client', return_value=service):
+            result = await getattr(vpc_manager, method)('us-south')
+
+        assert [p['id'] for p in result[key]] == ['p1', 'p2']
+        assert result['region'] == 'us-south' and result[key][0]['region'] == 'us-south'
+        assert getattr(service, method).call_args_list[1].kwargs['start'] == 'p2'
+
+    @pytest.mark.asyncio
+    async def test_policy_list_with_limit_reports_next_start(self, vpc_manager):
+        service = MagicMock()
+        service.list_ike_policies.return_value = page('ike_policies', [{'id': 'p1'}], next_start='p2')
+        with patch.object(vpc_manager, '_get_vpc_client', return_value=service):
+            result = await vpc_manager.list_ike_policies('us-south', limit=1)
+
+        service.list_ike_policies.assert_called_once_with(limit=1)
+        assert result['next_start'] == 'p2'
+
+    @pytest.mark.asyncio
+    async def test_list_tags_fetches_all_pages_by_default(self, vpc_manager):
+        client = MagicMock()
+        client.list_tags.side_effect = [
+            MagicMock(get_result=MagicMock(return_value={'total_count': 3, 'items': [{'name': 'a'}, {'name': 'b'}]})),
+            MagicMock(get_result=MagicMock(return_value={'total_count': 3, 'items': [{'name': 'c'}]})),
+        ]
+        with patch.object(vpc_manager, '_get_tagging_client', return_value=client):
+            result = await vpc_manager.list_tags(attached_to='crn:x')
+
+        assert result == {'tags': ['a', 'b', 'c'], 'count': 3, 'total_count': 3, 'tag_type': 'user'}
+        assert client.list_tags.call_args_list[1].kwargs == {
+            'offset': 2, 'tag_type': 'user', 'limit': 1000, 'attached_to': 'crn:x'}
+
+    @pytest.mark.asyncio
+    async def test_list_tags_single_page_reports_next_offset(self, vpc_manager):
+        client = MagicMock()
+        client.list_tags.return_value = MagicMock(
+            get_result=MagicMock(return_value={'total_count': 5, 'items': [{'name': 'a'}, {'name': 'b'}]}))
+        with patch.object(vpc_manager, '_get_tagging_client', return_value=client):
+            result = await vpc_manager.list_tags(limit=2, offset=1)
+
+        client.list_tags.assert_called_once_with(offset=1, tag_type='user', limit=2)
+        assert result['next_offset'] == 3 and result['tags'] == ['a', 'b']
+
+    @pytest.mark.asyncio
+    async def test_list_tags_empty_account(self, vpc_manager):
+        client = MagicMock()
+        client.list_tags.return_value = MagicMock(get_result=MagicMock(return_value={'total_count': 0, 'items': []}))
+        with patch.object(vpc_manager, '_get_tagging_client', return_value=client):
+            result = await vpc_manager.list_tags()
+
+        assert result['tags'] == [] and 'next_offset' not in result

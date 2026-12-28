@@ -135,6 +135,45 @@ async def get_vpn_server(ctx: ToolContext, arguments: Dict[str, Any]):
     )
 
 
+def _policy_list_schema(kind: str) -> Dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            "region": {"type": "string", "description": "Region name"},
+            "limit": {
+                "type": "integer",
+                "description": f"Maximum number of {kind} policies to return (optional; all are returned when omitted)"
+            },
+            "start": {"type": "string", "description": "Pagination start token (optional)"}
+        },
+        "required": ["region"]
+    }
+
+
+@register(
+    Tool(
+        name="list_ike_policies",
+        description="List IKE policies in a region",
+        input_schema=_policy_list_schema("IKE"),
+    )
+)
+async def list_ike_policies(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_ike_policies(
+        arguments['region'], arguments.get('limit'), arguments.get('start'))
+
+
+@register(
+    Tool(
+        name="list_ipsec_policies",
+        description="List IPsec policies in a region",
+        input_schema=_policy_list_schema("IPsec"),
+    )
+)
+async def list_ipsec_policies(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_ipsec_policies(
+        arguments['region'], arguments.get('limit'), arguments.get('start'))
+
+
 @register(
     Tool(
         name="get_ike_policy",
