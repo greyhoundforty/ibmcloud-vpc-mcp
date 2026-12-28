@@ -332,3 +332,104 @@ async def list_vpn_server_clients(ctx: ToolContext, arguments: Dict[str, Any]):
         arguments.get('start'),
         arguments.get('sort')
     )
+
+
+def _connection_schema(properties: Dict[str, Any], required: list, paged: bool = False) -> Dict[str, Any]:
+    properties = {**properties, "region": {"type": "string", "description": "Region name"}}
+    if paged:
+        properties["limit"] = {
+            "type": "integer",
+            "description": "Maximum number of results per page (optional; omit to return all results)"
+        }
+        properties["start"] = {
+            "type": "string",
+            "description": "Pagination start token from a previous next_start (optional)"
+        }
+    return {"type": "object", "properties": properties, "required": [*required, "region"]}
+
+
+_GATEWAY_ID = {"vpn_gateway_id": {"type": "string", "description": "VPN gateway ID"}}
+_CONNECTION_ID = {"connection_id": {"type": "string", "description": "VPN gateway connection ID"}}
+
+
+@register(
+    Tool(
+        name="list_vpn_gateway_connections",
+        description=(
+            "List the connections of a VPN gateway (peer address, status, IKE/IPsec policies). "
+            "Use status to find only the connections that are down."
+        ),
+        input_schema=_connection_schema(
+            {**_GATEWAY_ID,
+             "status": {"type": "string", "enum": ["up", "down"],
+                        "description": "Only return connections with this status (optional)"}},
+            ["vpn_gateway_id"], paged=True),
+    )
+)
+async def list_vpn_gateway_connections(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_vpn_gateway_connections(
+        arguments['vpn_gateway_id'], arguments['region'], arguments.get('status'),
+        arguments.get('limit'), arguments.get('start'))
+
+
+@register(
+    Tool(
+        name="get_vpn_gateway_connection",
+        description="Get one connection of a VPN gateway",
+        input_schema=_connection_schema({**_GATEWAY_ID, **_CONNECTION_ID}, ["vpn_gateway_id", "connection_id"]),
+    )
+)
+async def get_vpn_gateway_connection(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.get_vpn_gateway_connection(
+        arguments['vpn_gateway_id'], arguments['connection_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="list_vpn_gateway_connection_local_cidrs",
+        description="List the local CIDRs of a VPN gateway connection. Only supported for policy-mode VPN gateways.",
+        input_schema=_connection_schema({**_GATEWAY_ID, **_CONNECTION_ID}, ["vpn_gateway_id", "connection_id"]),
+    )
+)
+async def list_vpn_gateway_connection_local_cidrs(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_vpn_gateway_connection_local_cidrs(
+        arguments['vpn_gateway_id'], arguments['connection_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="list_vpn_gateway_connection_peer_cidrs",
+        description="List the peer CIDRs of a VPN gateway connection. Only supported for policy-mode VPN gateways.",
+        input_schema=_connection_schema({**_GATEWAY_ID, **_CONNECTION_ID}, ["vpn_gateway_id", "connection_id"]),
+    )
+)
+async def list_vpn_gateway_connection_peer_cidrs(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_vpn_gateway_connection_peer_cidrs(
+        arguments['vpn_gateway_id'], arguments['connection_id'], arguments['region'])
+
+
+@register(
+    Tool(
+        name="list_ike_policy_connections",
+        description="List the VPN gateway connections that use an IKE policy",
+        input_schema=_connection_schema(
+            {"ike_policy_id": {"type": "string", "description": "IKE policy ID"}}, ["ike_policy_id"], paged=True),
+    )
+)
+async def list_ike_policy_connections(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_ike_policy_connections(
+        arguments['ike_policy_id'], arguments['region'], arguments.get('limit'), arguments.get('start'))
+
+
+@register(
+    Tool(
+        name="list_ipsec_policy_connections",
+        description="List the VPN gateway connections that use an IPsec policy",
+        input_schema=_connection_schema(
+            {"ipsec_policy_id": {"type": "string", "description": "IPsec policy ID"}},
+            ["ipsec_policy_id"], paged=True),
+    )
+)
+async def list_ipsec_policy_connections(ctx: ToolContext, arguments: Dict[str, Any]):
+    return await ctx.vpc_manager.list_ipsec_policy_connections(
+        arguments['ipsec_policy_id'], arguments['region'], arguments.get('limit'), arguments.get('start'))

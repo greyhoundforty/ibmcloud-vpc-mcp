@@ -33,6 +33,12 @@ NEW_TOOLS = {
     'get_operating_system': ['region', 'name'],
     'list_vpc_address_prefixes': ['region', 'vpc_id'],
     'get_vpc_address_prefix': ['region', 'vpc_id', 'address_prefix_id'],
+    'list_vpn_gateway_connections': ['vpn_gateway_id', 'region'],
+    'get_vpn_gateway_connection': ['vpn_gateway_id', 'connection_id', 'region'],
+    'list_vpn_gateway_connection_local_cidrs': ['vpn_gateway_id', 'connection_id', 'region'],
+    'list_vpn_gateway_connection_peer_cidrs': ['vpn_gateway_id', 'connection_id', 'region'],
+    'list_ike_policy_connections': ['ike_policy_id', 'region'],
+    'list_ipsec_policy_connections': ['ipsec_policy_id', 'region'],
 }
 
 
@@ -230,3 +236,58 @@ class TestRegionReferenceTools:
 
         service.get_vpc_address_prefix.assert_called_once_with('vpc-1', 'ap1')
         assert result['cidr'] == '10.0.0.0/18'
+
+
+class TestVpnConnectionTools:
+    @pytest.mark.asyncio
+    async def test_list_connections_sends_gateway_and_only_given_filters(self, vpc_manager, service):
+        service.list_vpn_gateway_connections.return_value = result_of(
+            {'connections': [{'id': 'c1', 'status': 'down'}]})
+
+        result = await vpc_manager.list_vpn_gateway_connections('gw-1', 'us-east', status='down')
+        await vpc_manager.list_vpn_gateway_connections('gw-1', 'us-east')
+
+        first, second = service.list_vpn_gateway_connections.call_args_list
+        assert first.args == ('gw-1',) and first.kwargs == {'status': 'down', 'limit': 100}
+        assert second.args == ('gw-1',) and second.kwargs == {'limit': 100}
+        assert result['count'] == 1 and result['connections'][0]['region'] == 'us-east'
+
+    @pytest.mark.asyncio
+    async def test_list_connections_single_page_reports_next_start(self, vpc_manager, service):
+        body = {'connections': [{'id': 'c1'}], 'next': {'href': 'https://x/v1/vpn_gateways/gw-1/connections?start=p2'}}
+        service.list_vpn_gateway_connections.return_value = result_of(body)
+
+        result = await vpc_manager.list_vpn_gateway_connections('gw-1', 'us-east', limit=1)
+
+        service.list_vpn_gateway_connections.assert_called_once_with('gw-1', limit=1)
+        assert result['next_start'] == 'p2'
+
+    @pytest.mark.asyncio
+    async def test_get_connection_and_cidrs(self, vpc_manager, service):
+        service.get_vpn_gateway_connection.return_value = result_of({'id': 'c1', 'peer_address': '1.2.3.4'})
+        service.list_vpn_gateway_connections_local_cidrs.return_value = result_of({'local_cidrs': ['10.0.0.0/24']})
+        service.list_vpn_gateway_connections_peer_cidrs.return_value = result_of({'peer_cidrs': ['192.168.0.0/24']})
+
+        conn = await vpc_manager.get_vpn_gateway_connection('gw-1', 'c1', 'us-east')
+        local = await vpc_manager.list_vpn_gateway_connection_local_cidrs('gw-1', 'c1', 'us-east')
+        peer = await vpc_manager.list_vpn_gateway_connection_peer_cidrs('gw-1', 'c1', 'us-east')
+
+        service.get_vpn_gateway_connection.assert_called_once_with('gw-1', 'c1')
+        service.list_vpn_gateway_connections_local_cidrs.assert_called_once_with('gw-1', 'c1')
+        service.list_vpn_gateway_connections_peer_cidrs.assert_called_once_with('gw-1', 'c1')
+        assert conn['peer_address'] == '1.2.3.4'
+        assert local['local_cidrs'] == ['10.0.0.0/24'] and peer['peer_cidrs'] == ['192.168.0.0/24']
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize('method,sdk_method', [
+        ('list_ike_policy_connections', 'list_ike_policy_connections'),
+        ('list_ipsec_policy_connections', 'list_ipsec_policy_connections'),
+    ])
+    async def test_policy_connections_fetch_all_pages(self, vpc_manager, service, method, sdk_method):
+        first = {'connections': [{'id': 'c1'}], 'next': {'href': 'https://x/v1/policies/p-1/connections?start=p2'}}
+        getattr(service, sdk_method).side_effect = [result_of(first), result_of({'connections': [{'id': 'c2'}]})]
+
+        result = await getattr(vpc_manager, method)('p-1', 'us-east')
+
+        assert [c['id'] for c in result['connections']] == ['c1', 'c2']
+        assert getattr(service, sdk_method).call_args_list[1].kwargs['start'] == 'p2'

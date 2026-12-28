@@ -1126,6 +1126,41 @@ class VPCManager:
         """List IPsec policies in a region"""
         return await self._list_resources(region, 'list_ipsec_policies', 'ipsec_policies', limit=limit, start=start)
 
+    async def list_vpn_gateway_connections(self, vpn_gateway_id: str, region: str, status: Optional[str] = None,
+                                           limit: Optional[int] = None, start: Optional[str] = None) -> Dict[str, Any]:
+        """List the connections of a VPN gateway, optionally only those with a given status (up or down)"""
+        return await self._list_resources(region, 'list_vpn_gateway_connections', 'connections', vpn_gateway_id,
+                                          limit=limit, start=start, status=status)
+
+    async def get_vpn_gateway_connection(self, vpn_gateway_id: str, connection_id: str,
+                                         region: str) -> Dict[str, Any]:
+        """Get one connection of a VPN gateway"""
+        return await self._get_resource(region, 'get_vpn_gateway_connection', vpn_gateway_id, connection_id)
+
+    async def list_vpn_gateway_connection_local_cidrs(self, vpn_gateway_id: str, connection_id: str,
+                                                      region: str) -> Dict[str, Any]:
+        """List the local CIDRs of a connection (policy-mode VPN gateways only)"""
+        return await self._get_resource(
+            region, 'list_vpn_gateway_connections_local_cidrs', vpn_gateway_id, connection_id)
+
+    async def list_vpn_gateway_connection_peer_cidrs(self, vpn_gateway_id: str, connection_id: str,
+                                                     region: str) -> Dict[str, Any]:
+        """List the peer CIDRs of a connection (policy-mode VPN gateways only)"""
+        return await self._get_resource(
+            region, 'list_vpn_gateway_connections_peer_cidrs', vpn_gateway_id, connection_id)
+
+    async def list_ike_policy_connections(self, ike_policy_id: str, region: str, limit: Optional[int] = None,
+                                          start: Optional[str] = None) -> Dict[str, Any]:
+        """List the VPN gateway connections that use an IKE policy"""
+        return await self._list_resources(region, 'list_ike_policy_connections', 'connections', ike_policy_id,
+                                          limit=limit, start=start)
+
+    async def list_ipsec_policy_connections(self, ipsec_policy_id: str, region: str, limit: Optional[int] = None,
+                                            start: Optional[str] = None) -> Dict[str, Any]:
+        """List the VPN gateway connections that use an IPsec policy"""
+        return await self._list_resources(region, 'list_ipsec_policy_connections', 'connections', ipsec_policy_id,
+                                          limit=limit, start=start)
+
     async def get_ike_policy(self, ike_policy_id: str, region: str) -> Dict[str, Any]:
         """Get detailed information about a specific IKE policy"""
         try:
