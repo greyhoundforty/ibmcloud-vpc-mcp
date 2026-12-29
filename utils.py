@@ -1612,6 +1612,51 @@ class VPCManager:
             logger.error(f"Error calling {method} in region {region}: {e}")
             raise
 
+    async def _create_resource(self, region: str, method: str, *args, **kwargs) -> Dict[str, Any]:
+        """Call a VPC create API and return the new resource with its region added."""
+        try:
+            response = getattr(self._get_vpc_client(region), method)(*args, **kwargs).get_result()
+        except ApiException as e:
+            logger.error(f"Error calling {method} in region {region}: {e}")
+            raise
+        response['region'] = region
+        return response
+
+    async def create_vpc(self, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a VPC (prototype holds the optional name, resource_group, address_prefix_management, classic_access)"""
+        return await self._create_resource(region, 'create_vpc', **prototype)
+
+    async def create_subnet(self, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a subnet from a prototype (vpc and zone, plus ipv4_cidr_block or total_ipv4_address_count)"""
+        return await self._create_resource(region, 'create_subnet', prototype)
+
+    async def create_public_gateway(self, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a public gateway (prototype holds vpc and zone, plus optional name, resource_group, floating_ip)"""
+        return await self._create_resource(region, 'create_public_gateway', **prototype)
+
+    async def create_vpc_address_prefix(self, vpc_id: str, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create an address prefix in a VPC (prototype holds cidr and zone, plus optional name, is_default)"""
+        return await self._create_resource(region, 'create_vpc_address_prefix', vpc_id, **prototype)
+
+    async def create_subnet_reserved_ip(self, subnet_id: str, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Reserve an IP in a subnet (prototype may hold name, address, auto_delete)"""
+        return await self._create_resource(region, 'create_subnet_reserved_ip', subnet_id, **prototype)
+
+    async def create_instance_network_interface(self, instance_id: str, region: str,
+                                                prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Add a network interface to an instance (prototype holds subnet, plus optional name, security_groups, allow_ip_spoofing)"""
+        return await self._create_resource(region, 'create_instance_network_interface', instance_id, **prototype)
+
+    async def add_instance_network_interface_floating_ip(self, instance_id: str, network_interface_id: str,
+                                                         floating_ip_id: str, region: str) -> Dict[str, Any]:
+        """Bind an existing floating IP to an instance network interface"""
+        return await self._create_resource(
+            region, 'add_instance_network_interface_floating_ip', instance_id, network_interface_id, floating_ip_id)
+
+    async def create_instance(self, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create an instance from a prototype"""
+        return await self._create_resource(region, 'create_instance', prototype)
+
     async def get_instance(self, instance_id: str, region: str) -> Dict[str, Any]:
         """Get detailed information about a specific instance"""
         return await self._get_resource(region, 'get_instance', instance_id)
@@ -1619,10 +1664,6 @@ class VPCManager:
     async def get_subnet(self, subnet_id: str, region: str) -> Dict[str, Any]:
         """Get detailed information about a subnet"""
         return await self._get_resource(region, 'get_subnet', subnet_id)
-
-    async def get_floating_ip(self, floating_ip_id: str, region: str) -> Dict[str, Any]:
-        """Get detailed information about a floating IP"""
-        return await self._get_resource(region, 'get_floating_ip', floating_ip_id)
 
     async def get_public_gateway(self, public_gateway_id: str, region: str) -> Dict[str, Any]:
         """Get detailed information about a public gateway"""
@@ -1632,11 +1673,6 @@ class VPCManager:
                                              region: str) -> Dict[str, Any]:
         """Get one network interface of an instance"""
         return await self._get_resource(region, 'get_instance_network_interface', instance_id, network_interface_id)
-
-    async def get_instance_volume_attachment(self, instance_id: str, attachment_id: str,
-                                             region: str) -> Dict[str, Any]:
-        """Get one volume attachment of an instance"""
-        return await self._get_resource(region, 'get_instance_volume_attachment', instance_id, attachment_id)
 
     async def get_instance_network_interface_floating_ip(self, instance_id: str, network_interface_id: str,
                                                          floating_ip_id: str, region: str) -> Dict[str, Any]:
@@ -1826,16 +1862,6 @@ class VPCManager:
     async def get_snapshot(self, snapshot_id: str, region: str) -> Dict[str, Any]:
         """Get a snapshot (raw API response)"""
         return await self._get_resource(region, 'get_snapshot', snapshot_id)
-
-    async def _create_resource(self, region: str, method: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
-        """Call a VPC create API with a prototype dict and return the new resource with its region"""
-        try:
-            response = getattr(self._get_vpc_client(region), method)(prototype).get_result()
-        except ApiException as e:
-            logger.error(f"Error calling {method} in region {region}: {e}")
-            raise
-        response['region'] = region
-        return response
 
     async def create_snapshot(self, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
         """Create a snapshot from a prototype ({'source_volume': {'id': ...}, ...})"""

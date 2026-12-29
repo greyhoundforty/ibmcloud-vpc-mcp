@@ -22,7 +22,7 @@ from tools import registry  # noqa: E402
 
 # verb prefix -> CRUD operation. attach/detach create/remove an association.
 VERB_OP = {
-    "create": "create", "attach": "create",
+    "create": "create", "attach": "create", "add": "create",
     "list": "list",
     "get": "get", "find": "get", "show": "get",
     "analyze": "analyze",
