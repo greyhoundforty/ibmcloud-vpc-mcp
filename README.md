@@ -405,7 +405,7 @@ With `confirm: true`, deletes, stop, reboot, detach and tunnel-affecting VPN upd
 
 If the client cannot show prompts, the action is refused and the error names the client and protocol version. Set `VPC_MCP_UNPROMPTED_DESTRUCTIVE=allow` to fall back to `confirm: true` alone. A client set to answer prompts automatically cannot be detected by the server.
 
-To check a client, preview and then confirm a delete of a throwaway resource (for example an unused IKE policy): a prompt should appear, and declining it should change nothing. Check Claude Code, Claude Desktop and IBM Bob separately.
+To check a client, preview and then confirm a delete of a throwaway resource (for example an unused IKE policy): a prompt should appear, and declining it should change nothing. Tested 2026-12-30: Claude Code 2.1.358 and IBM Bob desktop show the prompt; Claude Desktop does not declare prompt support, so destructive actions are refused there unless you set the variable above.
 
 VPN pre-shared keys are masked in all output. You still pass the key as an argument when creating or updating a connection, so it appears in the chat.
 
@@ -451,6 +451,13 @@ mise run mcp:install                   # or name clients: desktop bob code
 ```
 
 Existing config is kept and backed up. Desktop and Bob store the key in their config file (readable only by you); Claude Code reads it from your shell. Set `VPC_MCP_ALLOW_WRITE` or `VPC_MCP_UNPROMPTED_DESTRUCTIVE` before installing to pass them to Desktop and Bob. Quit Claude Desktop first, then reopen it.
+
+To test in Claude Desktop with no other servers loaded (macOS):
+
+```bash
+mise run mcp:desktop-solo              # this server only; add --probe for a fake backend
+mise run mcp:desktop-restore           # put your other servers back
+```
 
 To configure a client by hand instead:
 

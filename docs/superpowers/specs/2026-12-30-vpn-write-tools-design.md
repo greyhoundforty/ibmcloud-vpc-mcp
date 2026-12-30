@@ -83,9 +83,9 @@ cannot detect that.
 
 | Client | Prompt shown | Decline blocks | Protocol version |
 |---|---|---|---|
-| Claude Code | | | |
-| Claude Desktop | | | |
-| IBM Bob desktop | | | |
+| Claude Code 2.1.358 | yes | yes | 2026-07-28 |
+| Claude Desktop (`local-agent-mode-* 1.0.0`) | no | refused | 2025-11-25 |
+| IBM Bob desktop (`mcp-use 2.4.5`) | yes | yes | 2025-11-25 |
 
 ## Order
 1. Prompt (`yj8`). 2. psk masking. 3. Gateways, policies. 4. Connections, CIDRs.

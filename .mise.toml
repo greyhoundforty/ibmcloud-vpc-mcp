@@ -352,3 +352,11 @@ echo "  IBMCLOUD_API_KEY=xxx mise run dt  # Test with API key"
 [tasks."mcp:install"]
 description = "Register the MCP server with Claude Desktop, IBM Bob and Claude Code (args: desktop bob code --dry-run)"
 run = "python scripts/install_mcp.py"
+
+[tasks."mcp:desktop-solo"]
+description = "Restart Claude Desktop with only this MCP server (--probe for the fake backend)"
+run = "python scripts/desktop_solo.py"
+
+[tasks."mcp:desktop-restore"]
+description = "Put your Claude Desktop MCP servers back after mcp:desktop-solo"
+run = "python scripts/desktop_solo.py --restore"

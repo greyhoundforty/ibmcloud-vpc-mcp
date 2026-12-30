@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Callable, Dict, List, Mapping
+from typing import Any, Callable, Dict, List, Mapping, Tuple
 
 SERVER = "ibmcloud-vpc"
 IMAGE = "ibmcloud-vpc-mcp:latest"
@@ -52,33 +52,42 @@ def _write_private(path: Path, text: str) -> None:
     path.chmod(0o600)
 
 
+def read_config(path: Path) -> Tuple[str, Dict[str, Any]]:
+    """The file's text and parsed content (empty when it does not exist)."""
+    original = path.read_text() if path.exists() else ""
+    try:
+        return original, json.loads(original or "{}")
+    except json.JSONDecodeError as e:
+        raise InstallError(f"{path} is not valid JSON ({e}); fix it first") from e
+
+
+def server_entry(existing: Mapping[str, Any], env: Mapping[str, str], image: str = IMAGE) -> Dict[str, Any]:
+    """This server's config entry, keeping the existing entry's other fields and variables."""
+    entry = dict(existing)
+    values: Dict[str, str] = dict(existing.get("env", {}))
+    values.update({name: env[name] for name in PASSED_VARS if env.get(name)})
+    if not values.get("IBMCLOUD_API_KEY"):
+        raise InstallError("Set IBMCLOUD_API_KEY in your environment, then run this again")
+    names = [name for name in PASSED_VARS if name in values]
+    entry.update(command="docker", args=docker_args(names, image), env=values)
+    for remote_only in ("url", "type", "headers"):
+        entry.pop(remote_only, None)
+    return entry
+
+
 def install_json(client: str, home: Path, env: Mapping[str, str], image: str = IMAGE,
                  dry_run: bool = False, platform: str = sys.platform) -> str:
     path = config_path(client, home, platform)
     if not path.parent.is_dir():
         return f"{client}: not installed ({path.parent} does not exist), skipped"
 
-    original = path.read_text() if path.exists() else ""
-    try:
-        config = json.loads(original or "{}")
-    except json.JSONDecodeError as e:
-        raise InstallError(f"{path} is not valid JSON ({e}); fix it first") from e
-
+    original, config = read_config(path)
     servers = config.setdefault("mcpServers", {})
-    entry = dict(servers.get(SERVER, {}))
-    values: Dict[str, str] = dict(entry.get("env", {}))
-    values.update({name: env[name] for name in PASSED_VARS if env.get(name)})
-    if not values.get("IBMCLOUD_API_KEY"):
-        raise InstallError("Set IBMCLOUD_API_KEY in your environment, then run this again")
-
-    names = [name for name in PASSED_VARS if name in values]
-    entry.update(command="docker", args=docker_args(names, image), env=values)
-    for remote_only in ("url", "type", "headers"):
-        entry.pop(remote_only, None)
+    entry = server_entry(servers.get(SERVER, {}), env, image)
     servers[SERVER] = entry
 
     if dry_run:
-        shown = {**entry, "env": {name: "********" for name in values}}
+        shown = {**entry, "env": {name: "********" for name in entry["env"]}}
         return f"{client}: would write {SERVER} to {path}:\n{json.dumps(shown, indent=2)}"
 
     note = ""
