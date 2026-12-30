@@ -1,493 +1,70 @@
 # IBM Cloud VPC MCP Server
 
-An MCP server for IBM Cloud VPC resource management. Exposes VPC infrastructure — instances, networking, storage, VPN, flow logs, transit gateways, and more — as tools consumable by Claude Desktop or Claude Code.
+An MCP server for IBM Cloud VPC resource management. It exposes VPC infrastructure (instances, networking, storage, VPN, flow logs, transit gateways and more) as tools for Claude Code, Claude Desktop, IBM Bob and other MCP clients.
 
 ## Prerequisites
 
+- IBM Cloud account and an API key with VPC permissions
 - Docker
-- IBM Cloud API key with VPC permissions
+- [mise](https://mise.jdx.dev) for the install tasks
+- Python 3.12+ (for local development)
 
-## Build
+## Quick start
 
-### Interactive UI (MCP-UI)
-- **Regional VPC Graph**: `show_regional_vpc_graph` renders an interactive SVG world-map directly in MCP-UI-compatible hosts (e.g. Claude Desktop), showing every IBM Cloud region as a clickable node sized and coloured by VPC count
-- **Live Data**: Each invocation fetches fresh VPC counts from all regions
-- **MCP Apps standard**: Also exposes the graph as a readable MCP resource at `ui://ibm-vpc/regional-graph` for hosts that implement the MCP Apps `_meta.ui.resourceUri` pattern
-
-## 🗺️ Regional VPC Graph
-
-The `show_regional_vpc_graph` tool generates a self-contained interactive HTML visualisation, returned as an [MCP-UI](https://mcpui.dev) embedded resource.
-
-### How it works
-
-```
-MCP Host (e.g. Claude Desktop)
-   │
-   │  1. Calls show_regional_vpc_graph
-   ▼
-IBM Cloud VPC MCP Server
-   │  2. Fetches VPC list from every region concurrently via IBM VPC API
-   │  3. Builds interactive SVG map HTML via vpc_ui.py
-   │  4. Returns EmbeddedResource(mimeType="text/html", …)
-   ▼
-MCP Host renders the HTML inline
+```bash
+git clone https://github.com/greyhoundforty/ibmcloud-vpc-mcp.git
+cd ibmcloud-vpc-mcp
+docker build -t ibmcloud-vpc-mcp:latest .
+export IBMCLOUD_API_KEY="your_api_key_here"
+mise run mcp:install          # Claude Desktop, IBM Bob and Claude Code
 ```
 
-### Map features
+Add `-- --dry-run` to preview the change. For options and manual configuration, see [MCP client setup](docs/clients.md).
 
-| Feature | Detail |
-|---------|--------|
-| **Node colour** | Americas = blue · Europe = purple · Asia Pacific = green |
-| **Node size** | Scales with VPC count (min 8 px, max 28 px radius) |
-| **VPC count badge** | Shown inside each active region node |
-| **Glow ring** | Appears on regions that have at least one VPC |
-| **Side panel** | Click any region node to see region ID, geography, VPC count, and VPC names |
-| **Legend** | Circle-size legend + geography colour key always visible |
-
-### Supported regions
-
-| Region ID | Location | Geography |
-|-----------|----------|-----------|
-| `us-south` | Dallas | Americas |
-| `us-east` | Washington DC | Americas |
-| `ca-tor` | Toronto | Americas |
-| `ca-mon` | Montreal | Americas |
-| `br-sao` | São Paulo | Americas |
-| `eu-de` | Frankfurt | Europe |
-| `eu-gb` | London | Europe |
-| `eu-es` | Madrid | Europe |
-| `eu-fr2` | Paris | Europe |
-| `jp-tok` | Tokyo | Asia Pacific |
-| `jp-osa` | Osaka | Asia Pacific |
-| `au-syd` | Sydney | Asia Pacific |
-| `in-che` | Chennai | Asia Pacific |
-
-### MCP resource URI
-
-For hosts that support the MCP Apps standard, the graph is also accessible as a named resource:
-
-```
-uri: ui://ibm-vpc/regional-graph
-mimeType: text/html
-```
-
-Call `resources/read` with that URI to retrieve freshly-generated HTML without calling the tool directly.
-
-### Key files
-
-| File | Purpose |
-|------|---------|
-| `vpc_ui.py` | HTML generator, Mercator projection, `create_regional_graph_resource()` |
-| `utils.py` | `VPCManager.get_regional_vpc_counts()` — fetches per-region VPC data |
-| `vpc_mcp_server.py` | MCP server wiring: `list_tools`, `list_resources`, `read_resource`, and `call_tool` dispatch |
-| `tools/` | Tool definitions and handlers grouped by domain; each tool is registered with `@register(Tool(...))` |
-
-## 📋 Prerequisites
-
-- **IBM Cloud Account**: Active IBM Cloud account with VPC access
-- **API Key**: IBM Cloud API key with VPC management permissions
-- **Docker**: For containerized deployment
-- **Python 3.12+**: For local development
-
-## 🛠️ Installation
-
-### Quick Start with Docker
-
-1. **Clone the repository:**
-   ```bash
-   git clone <repository-url>
-   cd <repository-name>
-   ```
-
-2. **Set up environment:**
-   ```bash
-   # Create .env file
-   echo "IBMCLOUD_API_KEY=your_api_key_here" > .env
-   ```
-
-3. **Build and run:**
-   ```bash
-   mise run docker:build
-   mise run docker:run
-   ```
-
-### Local Development Setup
-
-1. **Install dependencies:**
-   ```bash
-   mise install
-   mise run uv:reqs
-   ```
-
-2. **Set environment variable:**
-   ```bash
-   export IBMCLOUD_API_KEY="your_api_key_here"
-   ```
-
-3. **Run locally:**
-   ```bash
-   python vpc_mcp_server.py
-   ```
-
-## 🧰 Tools
+## Tools
 
 <!-- tools:start (generated by scripts/gen_tool_map.py, do not edit) -->
 
-The server exposes 184 tools: 138 read-only and 46 write tools. Write tools are only listed when `VPC_MCP_ALLOW_WRITE=true` (see [Write operations](#write-operations)). Paginated list tools take `limit` and `start` and return `next_start` when more results exist (`list_tags` uses `offset` and `next_offset`).
+The server exposes 184 tools: 138 read-only and 46 write tools. Write tools are only listed when `VPC_MCP_ALLOW_WRITE=true` (see [write operations](docs/write-operations.md)).
 
-`tool_map.html` is an interactive D3 view of the tools by CRUD operation. Regenerate it and these tables with `python scripts/gen_tool_map.py` after adding or changing tools.
+| Area | Read | Write |
+|------|------|-------|
+| [Core](docs/tools/core.md) | 34 | 16 |
+| [Account](docs/tools/account.md) | 2 | 0 |
+| [Security](docs/tools/security.md) | 8 | 2 |
+| [Networking](docs/tools/networking.md) | 15 | 0 |
+| [Storage](docs/tools/storage.md) | 23 | 14 |
+| [Backup](docs/tools/backup.md) | 9 | 0 |
+| [VPN](docs/tools/vpn.md) | 17 | 14 |
+| [Load balancers](docs/tools/load-balancers.md) | 11 | 0 |
+| [Transit gateways](docs/tools/transit-gateways.md) | 4 | 0 |
+| [Compute](docs/tools/compute.md) | 11 | 0 |
+| [DNS Services](docs/tools/dns.md) | 4 | 0 |
 
-### Core: regions, VPCs, subnets, instances, gateways, floating IPs, tags
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_regions` | Read | List all available IBM Cloud VPC regions |
-| `list_vpcs` | Read | List VPCs in account or specific region |
-| `get_vpc` | Read | Get details of a specific VPC |
-| `list_subnets` | Read | List subnets in a VPC or region |
-| `list_instances` | Read | List compute instances |
-| `list_instance_profiles` | Read | List available instance profiles |
-| `list_public_gateways` | Read | List public gateways |
-| `list_floating_ips` | Read | List all floating IPs in a region |
-| `get_vpc_resources_summary` | Read | Get a summary of all resources in a VPC including security analysis |
-| `show_regional_vpc_graph` | Read | Display an interactive world-map graph of all IBM Cloud regions showing VPC counts. |
-| `get_instance` | Read | Get detailed information about a specific compute instance |
-| `list_instance_network_interfaces` | Read | List network interfaces attached to an instance |
-| `list_instance_volume_attachments` | Read | List volume attachments of an instance |
-| `analyze_unused_resources` | Read | Find unused or orphaned resources in a region that add cost or clutter: unattached volumes, unbound floating IPs, stopped instances, empty subnets, public gateways, network ACLs and security groups that nothing uses. |
-| `list_tags` | Read | List tag names in the account, or only the tags attached to one resource (give its CRN as attached_to). |
-| `list_region_zones` | Read | List the zones of a region (for example us-south-1, us-south-2, us-south-3) |
-| `get_region_zone` | Read | Get one zone of a region by name |
-| `list_operating_systems` | Read | List the operating systems available for images and instances in a region |
-| `get_operating_system` | Read | Get one operating system by name |
-| `list_vpc_address_prefixes` | Read | List the address prefixes (CIDR blocks per zone) of a VPC |
-| `get_vpc_address_prefix` | Read | Get one address prefix of a VPC |
-| `list_subnet_reserved_ips` | Read | List the reserved IPs of a subnet: addresses held for instances, endpoint gateways, load balancers and so on. |
-| `get_subnet_reserved_ip` | Read | Get one reserved IP of a subnet |
-| `list_instance_network_interface_ips` | Read | List the reserved IPs of an instance network interface |
-| `get_instance_network_interface_ip` | Read | Get one reserved IP of an instance network interface |
-| `list_instance_network_interface_floating_ips` | Read | List the floating IPs bound to an instance network interface |
-| `get_subnet` | Read | Get detailed information about a subnet |
-| `get_floating_ip` | Read | Get detailed information about a floating IP |
-| `get_public_gateway` | Read | Get detailed information about a public gateway |
-| `get_instance_network_interface` | Read | Get one network interface of an instance |
-| `get_instance_volume_attachment` | Read | Get one volume attachment of an instance |
-| `get_instance_network_interface_floating_ip` | Read | Get one floating IP bound to an instance network interface |
-| `get_instance_profile` | Read | Get one instance profile (a vCPU, memory and bandwidth size) by name |
-| `get_region` | Read | Get one region by name, including its endpoint and status |
-| `start_instance` | Write | Start a stopped instance. |
-| `stop_instance` | Write | Stop a running instance. |
-| `reboot_instance` | Write | Reboot an instance. |
-| `delete_instance` | Write | Permanently delete an instance. |
-| `attach_tags` | Write | Attach user tags to a resource by CRN. |
-| `detach_tags` | Write | Detach user tags from a resource by CRN. |
-| `create_floating_ip` | Write | Reserve a floating IP, either in a zone or bound to an instance network interface (give exactly one of zone or target_network_interface_id). |
-| `delete_floating_ip` | Write | Release a floating IP. |
-| `create_vpc` | Write | Create a VPC. |
-| `create_subnet` | Write | Create a subnet in a VPC zone. |
-| `create_public_gateway` | Write | Create a public gateway in a VPC zone (one per zone and VPC), so subnets can reach the internet. |
-| `create_vpc_address_prefix` | Write | Add an address prefix (a CIDR range for one zone) to a VPC. |
-| `create_subnet_reserved_ip` | Write | Reserve an IP address in a subnet (a specific address, or the next free one). |
-| `create_instance_network_interface` | Write | Add a secondary network interface to an instance, in a subnet of the instance's zone. |
-| `add_instance_network_interface_floating_ip` | Write | Bind an existing, unbound floating IP to an instance network interface. |
-| `create_instance` | Write | Create a virtual server instance from an image, with one primary network interface. |
-
-### Account: resource groups
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_resource_groups` | Read | List the resource groups of the account that owns the API key. |
-| `get_resource_group` | Read | Get one resource group by ID |
-
-### Security: security groups and flow logs
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_security_groups` | Read | List security groups |
-| `get_security_group` | Read | Get detailed information about a specific security group including rules |
-| `list_security_group_rules` | Read | List all rules for a specific security group |
-| `analyze_ssh_security_groups` | Read | Find security groups with SSH access open to 0.0.0.0/0 |
-| `analyze_security_groups_by_protocol` | Read | Analyze security groups for specific protocol/port combinations from a source CIDR |
-| `list_flow_log_collectors` | Read | List flow log collectors in a region with optional filtering |
-| `get_flow_log_collector` | Read | Get detailed information about a specific flow log collector |
-| `analyze_flow_log_collectors` | Read | Analyze flow log collectors in a region, showing active/inactive status grouped by target resource type |
-| `create_security_group_rule` | Write | Add a rule to a security group. |
-| `delete_security_group_rule` | Write | Delete a security group rule. |
-
-### Networking: routing tables, network ACLs, virtual network interfaces, endpoint gateways
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_routing_tables` | Read | List routing tables in a VPC (vpc_id is required) |
-| `get_routing_table` | Read | Get detailed information about a specific routing table |
-| `find_routing_table_by_name` | Read | Find a routing table by name and return its UUID and details |
-| `list_virtual_network_interfaces` | Read | List virtual network interfaces (VNIs) in a region |
-| `get_virtual_network_interface` | Read | Get detailed information about a specific virtual network interface (VNI) |
-| `list_virtual_network_interface_ips` | Read | List reserved IPs bound to a virtual network interface (VNI) |
-| `list_network_acls` | Read | List network ACLs in a region with optional VPC filtering |
-| `get_network_acl` | Read | Get detailed information about a network ACL including its rules |
-| `list_network_acl_rules` | Read | List rules of a network ACL, optionally filtered by direction |
-| `list_endpoint_gateways` | Read | List endpoint gateways (virtual private endpoints) in a region with optional filtering |
-| `get_endpoint_gateway` | Read | Get detailed information about an endpoint gateway (virtual private endpoint) |
-| `list_routing_table_routes` | Read | List the routes of a routing table (destination, action, next hop, zone). |
-| `get_routing_table_route` | Read | Get one route of a routing table |
-| `list_endpoint_gateway_ips` | Read | List the reserved IPs bound to an endpoint gateway (virtual private endpoint) |
-| `list_virtual_network_interface_floating_ips` | Read | List the floating IPs bound to a virtual network interface |
-
-### Storage: volumes, snapshots and file shares
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_volumes` | Read | List block storage volumes in a region with optional filtering |
-| `list_volume_profiles` | Read | List available volume profiles in a region |
-| `get_volume` | Read | Get detailed information about a specific volume |
-| `analyze_storage_usage` | Read | Analyze block storage usage in a region |
-| `list_shares` | Read | List file shares in a region with optional filtering |
-| `get_share` | Read | Get detailed information about a specific file share |
-| `list_share_profiles` | Read | List available file share profiles in a region |
-| `list_snapshots` | Read | List block storage snapshots in a region with optional filtering |
-| `get_snapshot` | Read | Get detailed information about a specific snapshot |
-| `analyze_snapshot_usage` | Read | Analyze snapshot usage in a region |
-| `get_share_source` | Read | Get the source share of a replica file share (replication source) |
-| `get_share_profile` | Read | Get a file share profile (capacity and IOPS ranges) |
-| `get_volume_profile` | Read | Get a block volume profile (capacity, IOPS and bandwidth ranges) |
-| `analyze_orphaned_snapshots` | Read | Find manual snapshots that are probably leftovers: orphaned (source volume deleted) and old (older than min_age_days). |
-| `create_snapshot` | Write | Create a snapshot of a block volume, optionally cloning it into other zones. |
-| `update_snapshot` | Write | Rename a snapshot and/or replace its user tags (the given tags replace all existing user tags). |
-| `delete_snapshot` | Write | Permanently delete a snapshot. |
-| `create_volume_from_snapshot` | Write | Restore a snapshot into a new block volume. |
-| `expand_volume` | Write | Increase the capacity of a block volume. |
-| `update_volume_performance` | Write | Change a block volume's IOPS and/or profile. |
-| `attach_volume` | Write | Attach an existing block volume to an instance. |
-| `detach_volume` | Write | Detach a data volume from an instance (the volume and its data are kept). |
-
-### Backup: policies, plans and jobs
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_backup_policies` | Read | List backup policies in a region with optional filtering |
-| `list_backup_policy_jobs` | Read | List jobs for a specific backup policy |
-| `list_backup_policy_plans` | Read | List plans for a specific backup policy |
-| `get_backup_policy_summary` | Read | Get comprehensive information about a backup policy including plans and recent jobs |
-| `analyze_backup_policies` | Read | Analyze backup policies in a region for health and compliance |
-| `get_backup_policy` | Read | Get a backup policy (match type, match tags, plans, scope, health) |
-| `get_backup_policy_plan` | Read | Get a backup policy plan (schedule, retention, copies to other regions) |
-| `get_backup_policy_job` | Read | Get a backup policy job (status, sources, snapshots created) |
-| `analyze_backup_coverage` | Read | Find volumes and file shares that no backup policy applies to. |
-
-### VPN: gateways, servers and IKE/IPsec policies
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_vpn_gateways` | Read | List VPN gateways in a region with optional VPC filtering |
-| `get_vpn_gateway` | Read | Get detailed information about a specific VPN gateway |
-| `list_vpn_servers` | Read | List VPN servers in a region with optional name filtering |
-| `get_vpn_server` | Read | Get detailed information about a specific VPN server |
-| `list_ike_policies` | Read | List IKE policies in a region |
-| `list_ipsec_policies` | Read | List IPsec policies in a region |
-| `get_ike_policy` | Read | Get detailed information about a specific IKE policy |
-| `get_ipsec_policy` | Read | Get detailed information about a specific IPsec policy |
-| `get_vpn_server_client_configuration` | Read | Get client configuration for a VPN server |
-| `list_vpn_server_routes` | Read | List routes for a VPN server |
-| `list_vpn_server_clients` | Read | List clients connected to a VPN server |
-| `list_vpn_gateway_connections` | Read | List the connections of a VPN gateway (peer address, status, IKE/IPsec policies). |
-| `get_vpn_gateway_connection` | Read | Get one connection of a VPN gateway |
-| `list_vpn_gateway_connection_local_cidrs` | Read | List the local CIDRs of a VPN gateway connection. |
-| `list_vpn_gateway_connection_peer_cidrs` | Read | List the peer CIDRs of a VPN gateway connection. |
-| `list_ike_policy_connections` | Read | List the VPN gateway connections that use an IKE policy |
-| `list_ipsec_policy_connections` | Read | List the VPN gateway connections that use an IPsec policy |
-| `create_vpn_gateway` | Write | Create a site-to-site VPN gateway in a subnet. |
-| `update_vpn_gateway` | Write | Rename a VPN gateway (the only property that can change). |
-| `delete_vpn_gateway` | Write | Permanently delete a VPN gateway. |
-| `create_vpn_gateway_connection` | Write | Create a connection from a VPN gateway to a peer. |
-| `update_vpn_gateway_connection` | Write | Change a VPN gateway connection. |
-| `delete_vpn_gateway_connection` | Write | Permanently delete a VPN gateway connection. |
-| `add_vpn_gateway_connection_local_cidr` | Write | Add a local CIDR to a policy-mode VPN gateway connection. |
-| `add_vpn_gateway_connection_peer_cidr` | Write | Add a peer CIDR to a policy-mode VPN gateway connection. |
-| `create_ike_policy` | Write | Create an IKE policy for VPN connections. |
-| `update_ike_policy` | Write | Change an IKE policy. |
-| `delete_ike_policy` | Write | Permanently delete an IKE policy. |
-| `create_ipsec_policy` | Write | Create an IPsec policy for VPN connections. |
-| `update_ipsec_policy` | Write | Change an IPsec policy. |
-| `delete_ipsec_policy` | Write | Permanently delete an IPsec policy. |
-
-### Transit gateways
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_transit_gateways` | Read | List all Transit Gateways (global service, not region-scoped) |
-| `get_transit_gateway` | Read | Get details for a specific Transit Gateway including routing type |
-| `list_transit_gateway_connections` | Read | List VPC connections for a Transit Gateway |
-| `get_transit_gateway_connection` | Read | Get details for a specific Transit Gateway connection |
-
-### Load balancers
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_load_balancers` | Read | List load balancers in a region |
-| `get_load_balancer` | Read | Get detailed information about a load balancer |
-| `list_load_balancer_listeners` | Read | List listeners of a load balancer |
-| `list_load_balancer_pools` | Read | List backend pools of a load balancer |
-| `list_load_balancer_pool_members` | Read | List members of a load balancer pool |
-| `list_load_balancer_listener_policies` | Read | List the policies of a load balancer listener (L7 routing rules such as redirect, forward or reject) |
-| `get_load_balancer_listener_policy` | Read | Get one policy of a load balancer listener |
-| `list_load_balancer_listener_policy_rules` | Read | List the rules of a load balancer listener policy (the conditions the policy matches on) |
-| `get_load_balancer_listener_policy_rule` | Read | Get one rule of a load balancer listener policy |
-| `list_load_balancer_profiles` | Read | List the load balancer profiles available in a region (the sizing and feature tiers) |
-| `get_load_balancer_profile` | Read | Get one load balancer profile by name |
-
-### Compute: SSH keys, images, placement groups, dedicated hosts, bare metal
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_ssh_keys` | Read | List SSH keys in a region |
-| `get_ssh_key` | Read | Get detailed information about an SSH key |
-| `list_images` | Read | List images in a region. |
-| `get_image` | Read | Get detailed information about an image |
-| `list_placement_groups` | Read | List placement groups in a region |
-| `get_placement_group` | Read | Get detailed information about a placement group |
-| `list_dedicated_host_groups` | Read | List dedicated host groups in a region |
-| `list_dedicated_hosts` | Read | List dedicated hosts in a region |
-| `get_dedicated_host` | Read | Get detailed information about a dedicated host |
-| `list_bare_metal_servers` | Read | List bare metal servers in a region |
-| `get_bare_metal_server` | Read | Get detailed information about a bare metal server |
-
-### DNS Services
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_dns_instances` | Read | List the DNS Services instances of the account. |
-| `list_dns_zones` | Read | List DNS zones in an IBM Cloud DNS Services instance (global service, not region-scoped) |
-| `get_dns_zone` | Read | Get details of a DNS zone |
-| `list_dns_records` | Read | List resource records in a DNS zone |
-
-### Storage detail: share mount targets, share snapshots, snapshot clones and consistency groups
-
-| Tool | Mode | Description |
-|------|------|-------------|
-| `list_share_mount_targets` | Read | List the mount targets of a file share (the VPC subnets or virtual network interfaces it is reachable from) |
-| `get_share_mount_target` | Read | Get a mount target of a file share (access mode, mount path, transit encryption) |
-| `list_share_snapshots` | Read | List the snapshots of a file share |
-| `get_share_snapshot` | Read | Get a snapshot of a file share |
-| `list_share_accessor_bindings` | Read | List the accessor bindings of a file share (shares in other accounts that access it) |
-| `list_snapshot_clones` | Read | List the zones a snapshot has been cloned to (clones speed up restoring there) |
-| `get_snapshot_clone` | Read | Get the clone of a snapshot in a zone |
-| `list_snapshot_consistency_groups` | Read | List snapshot consistency groups (snapshots of several volumes taken at the same moment) |
-| `get_snapshot_consistency_group` | Read | Get a snapshot consistency group and its member snapshots |
-| `create_snapshot_clone` | Write | Clone a snapshot into a zone so volumes can be restored there quickly. |
-| `delete_snapshot_clone` | Write | Delete the clone of a snapshot in a zone (the snapshot itself is kept). |
-| `create_share_mount_target` | Write | Create a mount target so clients can mount a file share. |
-| `delete_share_mount_target` | Write | Delete a mount target of a file share. |
-| `create_share_snapshot` | Write | Create a point-in-time snapshot of a file share. |
-| `delete_share_snapshot` | Write | Permanently delete a file share snapshot. |
-
+Each page lists its tools with example prompts. `tool_map.html` is an interactive view of all tools by CRUD operation. Regenerate both with `python scripts/gen_tool_map.py`.
 <!-- tools:end -->
 
-## 🔧 Configuration
+The `show_regional_vpc_graph` tool draws an interactive world map of your VPCs: see [Regional VPC Graph](docs/regional-graph.md).
 
-### Environment Variables
+## Configuration
 
 | Variable | Description | Required |
 |----------|-------------|----------|
 | `IBMCLOUD_API_KEY` | IBM Cloud API key with VPC permissions | ✅ |
 | `LOG_LEVEL` | Logging level (INFO, DEBUG, ERROR) | ❌ |
 | `PYTHONUNBUFFERED` | Unbuffered Python output | ❌ |
-| `VPC_MCP_ALLOW_WRITE` | Set to `true` to enable the write tools (marked `Write` in the [tool tables](#-tools)). Off by default: the server is read-only and does not list them | ❌ |
-| `VPC_MCP_UNPROMPTED_DESTRUCTIVE` | Set to `allow` to run destructive actions on `confirm: true` alone when the MCP client cannot show a prompt (see [Write operations](#write-operations)). Off by default: they are refused | ❌ |
+| `VPC_MCP_ALLOW_WRITE` | Set to `true` to enable the write tools (see [write operations](docs/write-operations.md)). Off by default: the server is read-only and does not list them | ❌ |
+| `VPC_MCP_UNPROMPTED_DESTRUCTIVE` | Set to `allow` to run destructive actions on `confirm: true` alone when the MCP client cannot show a prompt (see [write operations](docs/write-operations.md)). Off by default: they are refused | ❌ |
 
-### Write operations
+The server is read-only by default. Before enabling writes, read [write operations](docs/write-operations.md): destructive actions prompt you, and clients that cannot prompt are refused.
 
-Write tools are annotated `readOnlyHint: false` (`destructiveHint: true` for stop, reboot, detach and delete tools, including snapshot, clone, mount target and detach). Each one only previews the change unless you pass `confirm: true` (delete previews show the resource that would be removed, inbound rules open to `0.0.0.0/0` carry a warning, and deleting a snapshot whose source volume is gone warns that it may be the last copy; volume resizes, attaches across zones and mount target settings the API would reject fail before any request is sent); `dry_run: true` forces a preview even when `confirm` is true.
-
-#### Destructive actions ask you first
-
-With `confirm: true`, deletes, stop, reboot, detach and tunnel-affecting VPN updates also prompt you through MCP elicitation, and run only if you approve. VPN connection updates prompt when they disable the connection or change its peer, pre-shared key or policies; IKE/IPsec policy updates prompt when a connection uses the policy.
-
-If the client cannot show prompts, the action is refused and the error names the client and protocol version. Set `VPC_MCP_UNPROMPTED_DESTRUCTIVE=allow` to fall back to `confirm: true` alone. A client set to answer prompts automatically cannot be detected by the server.
-
-To check a client, preview and then confirm a delete of a throwaway resource (for example an unused IKE policy): a prompt should appear, and declining it should change nothing. Tested 2026-12-30: Claude Code 2.1.358 and IBM Bob desktop show the prompt; Claude Desktop does not declare prompt support, so destructive actions are refused there unless you set the variable above.
-
-VPN pre-shared keys are masked in all output. You still pass the key as an argument when creating or updating a connection, so it appears in the chat.
-
-### IBM Cloud API Key Setup
+## IBM Cloud API Key Setup
 
 1. Go to [IBM Cloud API Keys](https://cloud.ibm.com/iam/apikeys)
 2. Click **Create an API key**
 3. Provide a name and description
 4. Ensure the key has VPC access permissions
 5. Copy the API key (save it securely - it won't be shown again)
-
-## 🐳 Docker Commands
-
-### Using mise tasks:
-```bash
-docker build -t ibmcloud-vpc-mcp:latest .
-```
-
-Or with mise:
-
-```bash
-mise run build-container
-```
-
-## Configuration
-
-The server requires one environment variable:
-
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `IBMCLOUD_API_KEY` | IBM Cloud API key | Yes |
-| `LOG_LEVEL` | Logging level (INFO, DEBUG, ERROR) | No |
-
-## Install into MCP clients
-
-Build the image, then register it with Claude Desktop, IBM Bob desktop and Claude Code:
-
-```bash
-docker build -t ibmcloud-vpc-mcp:latest .
-export IBMCLOUD_API_KEY=...            # needed the first time
-mise run mcp:install -- --dry-run      # preview
-mise run mcp:install                   # or name clients: desktop bob code
-```
-
-Existing config is kept and backed up. Desktop and Bob store the key in their config file (readable only by you); Claude Code reads it from your shell. Set `VPC_MCP_ALLOW_WRITE` or `VPC_MCP_UNPROMPTED_DESTRUCTIVE` before installing to pass them to Desktop and Bob. Quit Claude Desktop first, then reopen it.
-
-To test in Claude Desktop with no other servers loaded (macOS):
-
-```bash
-mise run mcp:desktop-solo              # this server only; add --probe for a fake backend
-mise run mcp:desktop-restore           # put your other servers back
-```
-
-To configure a client by hand instead:
-
-## Claude Desktop
-
-Add the following to your `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "ibmcloud-vpc": {
-      "command": "docker",
-      "args": [
-        "run", "--rm", "-i",
-        "-e", "IBMCLOUD_API_KEY",
-        "ibmcloud-vpc-mcp:latest"
-      ],
-      "env": {
-        "IBMCLOUD_API_KEY": "your_api_key_here"
-      }
-    }
-  }
-}
-```
-
-## Claude Code
-
-```bash
-claude mcp add ibmcloud-vpc -- docker run --rm -i -e IBMCLOUD_API_KEY=your_api_key_here ibmcloud-vpc-mcp:latest
-```
 
 ## Local Development
 
