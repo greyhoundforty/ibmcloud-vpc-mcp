@@ -1617,10 +1617,69 @@ class VPCManager:
         try:
             response = getattr(self._get_vpc_client(region), method)(*args, **kwargs).get_result()
         except ApiException as e:
-            logger.error(f"Error calling {method} in region {region}: {e}")
+            # The message can repeat request values such as a pre-shared key; the server logs it scrubbed.
+            logger.error(f"Error calling {method} in region {region}: HTTP {e.status_code}")
             raise
         response['region'] = region
         return response
+
+    async def _change_resource(self, region: str, method: str, *args) -> Optional[Dict[str, Any]]:
+        """Call a VPC update, add or delete API; return the resource, or None when the API sends no body."""
+        try:
+            response = getattr(self._get_vpc_client(region), method)(*args).get_result()
+        except ApiException as e:
+            logger.error(f"Error calling {method} in region {region}: HTTP {e.status_code}")
+            raise
+        if isinstance(response, dict):
+            response['region'] = region
+            return response
+        return None
+
+    async def create_vpn_gateway(self, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a VPN gateway (prototype holds subnet and mode, plus optional name, resource_group)"""
+        return await self._create_resource(region, 'create_vpn_gateway', prototype)
+
+    async def update_vpn_gateway(self, vpn_gateway_id: str, region: str, patch: Dict[str, Any]) -> Dict[str, Any]:
+        """Update a VPN gateway"""
+        return await self._change_resource(region, 'update_vpn_gateway', vpn_gateway_id, patch)
+
+    async def delete_vpn_gateway(self, vpn_gateway_id: str, region: str) -> None:
+        """Delete a VPN gateway"""
+        await self._change_resource(region, 'delete_vpn_gateway', vpn_gateway_id)
+
+    async def create_vpn_gateway_connection(self, vpn_gateway_id: str, region: str,
+                                            prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a connection on a VPN gateway"""
+        return await self._create_resource(region, 'create_vpn_gateway_connection', vpn_gateway_id, prototype)
+
+    async def update_vpn_gateway_connection(self, vpn_gateway_id: str, connection_id: str, region: str,
+                                            patch: Dict[str, Any]) -> Dict[str, Any]:
+        """Update a VPN gateway connection"""
+        return await self._change_resource(
+            region, 'update_vpn_gateway_connection', vpn_gateway_id, connection_id, patch)
+
+    async def delete_vpn_gateway_connection(self, vpn_gateway_id: str, connection_id: str, region: str) -> None:
+        """Delete a VPN gateway connection"""
+        await self._change_resource(region, 'delete_vpn_gateway_connection', vpn_gateway_id, connection_id)
+
+    async def add_vpn_gateway_connection_cidr(self, side: str, vpn_gateway_id: str, connection_id: str,
+                                              cidr: str, region: str) -> None:
+        """Add a local or peer CIDR (side) to a policy-mode connection"""
+        await self._change_resource(
+            region, f'add_vpn_gateway_connections_{side}_cidr', vpn_gateway_id, connection_id, cidr)
+
+    async def create_vpn_policy(self, kind: str, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
+        """Create an IKE or IPsec policy (kind is 'ike' or 'ipsec')"""
+        return await self._create_resource(region, f'create_{kind}_policy', **prototype)
+
+    async def update_vpn_policy(self, kind: str, policy_id: str, region: str,
+                                patch: Dict[str, Any]) -> Dict[str, Any]:
+        """Update an IKE or IPsec policy"""
+        return await self._change_resource(region, f'update_{kind}_policy', policy_id, patch)
+
+    async def delete_vpn_policy(self, kind: str, policy_id: str, region: str) -> None:
+        """Delete an IKE or IPsec policy"""
+        await self._change_resource(region, f'delete_{kind}_policy', policy_id)
 
     async def create_vpc(self, region: str, prototype: Dict[str, Any]) -> Dict[str, Any]:
         """Create a VPC (prototype holds the optional name, resource_group, address_prefix_management, classic_access)"""

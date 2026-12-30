@@ -7,6 +7,8 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 import jsonschema
 from mcp.types import Tool, ToolAnnotations
 
+from . import prompts, redact
+
 
 @dataclass
 class ToolContext:
@@ -79,7 +81,7 @@ def validate_arguments(name: str, arguments: Optional[Dict[str, Any]]) -> None:
     try:
         jsonschema.validate(arguments or {}, entry[0].input_schema)
     except jsonschema.ValidationError as e:
-        raise ValueError(f"Invalid arguments for {name}: {e.message}") from e
+        raise ValueError(f"Invalid arguments for {name}: {redact.scrub(e.message, arguments)}") from e
 
 
 async def call_tool(ctx: ToolContext, name: str, arguments: Optional[Dict[str, Any]]) -> Any:
@@ -90,4 +92,5 @@ async def call_tool(ctx: ToolContext, name: str, arguments: Optional[Dict[str, A
         raise ValueError(
             f"Tool '{name}' changes IBM Cloud resources and is disabled. "
             f"Set {WRITE_ENV_VAR}=true on the server to enable write operations.")
-    return await entry[1](ctx, arguments or {})
+    with prompts.tool(entry[0], arguments or {}):
+        return redact.mask(await entry[1](ctx, arguments or {}))

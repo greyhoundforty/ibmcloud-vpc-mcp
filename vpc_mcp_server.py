@@ -15,6 +15,7 @@ from mcp.types import (
     INVALID_PARAMS,
     CallToolRequestParams,
     CallToolResult,
+    InputRequiredResult,
     ListResourcesResult,
     ListToolsResult,
     PaginatedRequestParams,
@@ -32,6 +33,7 @@ from storage import StorageManager
 from vpc_ui import REGIONAL_GRAPH_URI, create_regional_graph_resource
 import tools
 from tools import RawContent, ToolContext
+from tools import prompts, redact
 from tools.errors import format_error
 
 
@@ -100,16 +102,20 @@ class VPCMCPServer:
 
     async def _call_tool(
         self, ctx: ServerRequestContext, params: CallToolRequestParams
-    ) -> CallToolResult:
+    ) -> CallToolResult | InputRequiredResult:
         try:
             # The MCP SDK no longer validates arguments against the tool's input schema
             tools.validate_arguments(params.name, params.arguments)
             self._ensure_managers()
-            result = await tools.call_tool(self.ctx, params.name, params.arguments)
+            with prompts.request(ctx, params):
+                result = await tools.call_tool(self.ctx, params.name, params.arguments)
+        except prompts.InputNeeded as pending:
+            return pending.result
         except Exception as e:
-            logger.error(f"Error executing tool {params.name}: {str(e)}")
+            logger.error(f"Error executing tool {params.name}: {redact.scrub(str(e), params.arguments)}")
             return CallToolResult(
-                content=[TextContent(type="text", text=format_error(e))], is_error=True)
+                content=[TextContent(type="text", text=format_error(e, params.arguments))],
+                is_error=True)
 
         if isinstance(result, RawContent):
             return CallToolResult(content=result.content)
