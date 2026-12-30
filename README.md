@@ -439,6 +439,21 @@ The server requires one environment variable:
 | `IBMCLOUD_API_KEY` | IBM Cloud API key | Yes |
 | `LOG_LEVEL` | Logging level (INFO, DEBUG, ERROR) | No |
 
+## Install into MCP clients
+
+Build the image, then register it with Claude Desktop, IBM Bob desktop and Claude Code:
+
+```bash
+docker build -t ibmcloud-vpc-mcp:latest .
+export IBMCLOUD_API_KEY=...            # needed the first time
+mise run mcp:install -- --dry-run      # preview
+mise run mcp:install                   # or name clients: desktop bob code
+```
+
+Existing config is kept and backed up. Desktop and Bob store the key in their config file (readable only by you); Claude Code reads it from your shell. Set `VPC_MCP_ALLOW_WRITE` or `VPC_MCP_UNPROMPTED_DESTRUCTIVE` before installing to pass them to Desktop and Bob. Quit Claude Desktop first, then reopen it.
+
+To configure a client by hand instead:
+
 ## Claude Desktop
 
 Add the following to your `claude_desktop_config.json`:

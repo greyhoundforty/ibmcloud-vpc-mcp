@@ -348,3 +348,7 @@ echo "  mise run db && mise run dr  # Build and run"
 echo "  mise run ssh                # Check SSH security"
 echo "  IBMCLOUD_API_KEY=xxx mise run dt  # Test with API key"
 '''
+
+[tasks."mcp:install"]
+description = "Register the MCP server with Claude Desktop, IBM Bob and Claude Code (args: desktop bob code --dry-run)"
+run = "python scripts/install_mcp.py"
