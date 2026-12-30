@@ -218,7 +218,8 @@ class TestStoragePagination:
 
     @pytest.mark.asyncio
     async def test_list_volumes_fetches_all_pages_by_default(self, storage):
-        volume = lambda i: {'id': f'v{i}', 'name': f'vol{i}', 'capacity': 10}
+        def volume(i):
+            return {'id': f'v{i}', 'name': f'vol{i}', 'capacity': 10}
         service = MagicMock()
         service.list_volumes.side_effect = [
             page('volumes', [volume(1), volume(2)], next_start='p2'),
@@ -243,8 +244,9 @@ class TestStoragePagination:
 
     @pytest.mark.asyncio
     async def test_analyze_storage_usage_counts_every_page(self, storage):
-        volume = lambda i: {'id': f'v{i}', 'name': f'vol{i}', 'capacity': 100,
-                            'profile': {'name': 'general-purpose'}, 'zone': {'name': 'us-south-1'}, 'iops': 3000}
+        def volume(i):
+            return {'id': f'v{i}', 'name': f'vol{i}', 'capacity': 100,
+                    'profile': {'name': 'general-purpose'}, 'zone': {'name': 'us-south-1'}, 'iops': 3000}
         service = MagicMock()
         service.list_volumes.side_effect = [
             page('volumes', [volume(1)], next_start='p2'),

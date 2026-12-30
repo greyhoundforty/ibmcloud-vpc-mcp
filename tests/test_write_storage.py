@@ -258,7 +258,7 @@ class TestManagerMethods:
         with patch.object(vpc_manager, '_get_vpc_client', return_value=service):
             vol = await vpc_manager.update_volume('v', 'us-south', {'capacity': 200})
             plain = await vpc_manager.create_instance_volume_attachment('i', 'us-south', 'v')
-            named = await vpc_manager.create_instance_volume_attachment('i', 'us-south', 'v', 'att', False)
+            await vpc_manager.create_instance_volume_attachment('i', 'us-south', 'v', 'att', False)
             await vpc_manager.delete_instance_volume_attachment('i', 'a', 'us-south')
 
         assert vol == {'id': 'v', 'region': 'us-south'} and plain['region'] == 'us-south'
