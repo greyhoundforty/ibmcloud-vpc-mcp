@@ -3,9 +3,8 @@ Unit tests for IBM Cloud VPC utilities
 """
 
 import pytest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 from datetime import datetime
-import json
 
 from utils import (
     VPCManager, 
@@ -722,7 +721,7 @@ class TestVPNMethods:
             assert result['id'] == 'vpn-server-1'
             assert result['region'] == 'us-south'
             assert 'authentication_summary' in result
-            assert result['authentication_summary']['certificate_based']['enabled'] == True
+            assert result['authentication_summary']['certificate_based']['enabled']
             assert result['authentication_summary']['client_authentication'] == [
                 {'method': 'certificate'},
                 {'method': 'username'}

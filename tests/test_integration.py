@@ -8,8 +8,7 @@ import os
 import asyncio
 from datetime import datetime
 
-from utils import create_vpc_manager, VPCManager
-from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
+from utils import create_vpc_manager
 
 
 # Skip integration tests if no API key is provided

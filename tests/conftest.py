@@ -39,6 +39,12 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.slow)
 
 
+@pytest.fixture(autouse=True)
+def unprompted_destructive(monkeypatch):
+    """Tool tests call handlers without an MCP client; test_prompts.py removes this to test prompting."""
+    monkeypatch.setenv('VPC_MCP_UNPROMPTED_DESTRUCTIVE', 'allow')
+
+
 @pytest.fixture(scope="session")
 def api_key():
     """Get IBM Cloud API key from environment"""

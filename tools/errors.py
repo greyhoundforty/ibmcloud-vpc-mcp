@@ -1,9 +1,11 @@
 """Structured error reporting for tool calls."""
 
 import json
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from ibm_cloud_sdk_core import ApiException
+
+from . import redact
 
 
 def error_payload(exc: Exception) -> Dict[str, Any]:
@@ -40,9 +42,9 @@ def error_payload(exc: Exception) -> Dict[str, Any]:
     return {'type': 'internal_error', 'message': f"{type(exc).__name__}: {exc}"}
 
 
-def format_error(exc: Exception) -> str:
-    """JSON text of {'error': error_payload(exc)}"""
-    return json.dumps({'error': error_payload(exc)}, indent=2)
+def format_error(exc: Exception, arguments: Optional[Dict[str, Any]] = None) -> str:
+    """JSON text of {'error': error_payload(exc)}, without secrets from the call's arguments"""
+    return json.dumps({'error': redact.scrub(error_payload(exc), arguments)}, indent=2)
 
 
 def _response_body(exc: ApiException) -> Dict[str, Any]:

@@ -4,10 +4,11 @@ Every tool previews the change and makes none unless `confirm` is true; `dry_run
 forces a preview even when `confirm` is true.
 """
 
-from typing import Any, Awaitable, Callable, Dict, List
+from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from mcp.types import Tool, ToolAnnotations
 
+from . import prompts
 from .registry import ToolContext, register
 
 
@@ -44,13 +45,20 @@ def _instance_schema(**extra_properties: Dict[str, Any]) -> Dict[str, Any]:
 
 
 async def _gate(arguments: Dict[str, Any], plan: Dict[str, Any],
-                execute: Callable[[], Awaitable[Any]]) -> Dict[str, Any]:
-    """Return the plan as a preview unless confirm is true and dry_run is not; otherwise execute it."""
+                execute: Callable[[], Awaitable[Any]], prompt: Optional[bool] = None) -> Dict[str, Any]:
+    """Return the plan as a preview unless confirm is true and dry_run is not; otherwise execute it.
+
+    Destructive tools (or `prompt=True`) first need the user's approval, see `prompts.approve`.
+    """
     if arguments.get('dry_run') or not arguments.get('confirm'):
         return {**plan, 'executed': False,
                 'message': 'No changes made. Call again with confirm=true to execute.'}
+    try:
+        note = await prompts.approve(plan, prompt)
+    except prompts.Declined:
+        return {**plan, 'executed': False, 'message': 'The user did not approve. No changes made.'}
     result = await execute()
-    return {**plan, 'executed': True, 'result': result}
+    return {**plan, 'executed': True, 'result': result, **({'approval': note} if note else {})}
 
 
 async def _preview_or_run(ctx: ToolContext, arguments: Dict[str, Any], action: str,

@@ -5,7 +5,6 @@ Simple MCP client to test storage tools without Claude Desktop
 import os
 import json
 import asyncio
-import subprocess
 from typing import Dict, Any
 
 class SimpleMCPClient:
